@@ -72,7 +72,11 @@ td{padding:7px 6px;text-align:right;border-bottom:.5px solid var(--bd2);white-sp
   .sumline{display:flex}
   .pauseIcon{display:inline-flex;height:30px;width:34px;padding:0}
   .ask .pz{display:none}
+  .top{gap:6px}.top .l,.top .r{gap:8px;min-width:0}.brand{font-size:17px;letter-spacing:.14em}
+  .top .r .up,.top .r .dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 }
+@media (max-width:380px){.top .r .stTxt{display:none}}
+html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
 </head>
 <body>
@@ -118,7 +122,7 @@ function render(d){
   var t=ck.today||{},bal=t.balance,fl=t.floating,tot=t.total||0;
   var h='';
   h+='<div class="top"><div class="l"><svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 14h16M3 12 1 3l5 4 4-6 4 6 5-4-2 9z" fill="none" stroke="#EFB94A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand">AURUM</span><span class="mt hideM">'+mk+' · '+newsTxt+'</span></div>';
-  h+='<div class="r"><span class="mt hideM '+(stale?'dn':'')+'">Bijgewerkt '+fresh+'</span><span class="'+(bad?'dn':'up')+'">'+(bad?'&#9888; Let op':'&#10003; Alles draait')+'</span><span class="nm gd" id="clk"></span>';
+  h+='<div class="r"><span class="mt hideM '+(stale?'dn':'')+'">Bijgewerkt '+fresh+'</span><span class="'+(bad?'dn':'up')+'">'+(bad?'&#9888;<span class="stTxt"> Let op</span>':'&#10003;<span class="stTxt"> Alles draait</span>')+'</span><span class="nm gd" id="clk"></span>';
   h+='<a class="bt no pauseIcon" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'" aria-label="Pauze">'+(ck.state==='PAUZE'?'&#9654;':'&#10074;&#10074;')+'</a>';
   h+='<div class="tabsTop"><button class="bt sel" data-v="nu">Nu</button><button class="bt" data-v="an">Analyse</button></div></div></div>';
   h+='<div class="sub '+(stale?'dn':'')+'">Bijgewerkt '+fresh+' · '+mk+' · '+newsTxt+'</div>';
