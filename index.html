@@ -1,811 +1,218 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="nl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aurum Dashboard</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E0E0E">
+<title>Aurum · Cockpit</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
-  :root {
-    --bg: #0a0b10; --panel: #12141c; --panel-2: #1a1d29; --border: #252838;
-    --text: #e8eaf0; --sub: #8b8fa3; --green: #34d399; --red: #f0475a;
-    --accent: #7c6cf6; --accent2: #5b8def;
-  }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--text); font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
-  .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
-  .logo { width: 26px; height: 26px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; font-size: 12px; flex-shrink: 0; }
-  h1 { font-size: 17px; font-weight: 700; margin: 0; letter-spacing: .2px; }
-  .updated { font-size: 12px; color: var(--sub); margin: 4px 0 14px; }
-  .centNote { font-size: 11.5px; color: var(--sub); background: linear-gradient(90deg, rgba(124,108,246,.12), rgba(91,141,239,.06)); border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; margin-bottom: 16px; }
-  .sectionLabel { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--sub); margin: 18px 0 8px; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
-  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-  .card .label { font-size: 11px; color: var(--sub); margin: 0 0 6px; text-transform: uppercase; letter-spacing: 0.03em; }
-  .card .value { font-size: 21px; font-weight: 700; margin: 0; }
-  .card .sub { font-size: 11px; color: var(--sub); margin: 4px 0 0; }
-  .pos { color: var(--green); } .neg { color: var(--red); } .neutral { color: var(--accent); }
-  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
-  .panel h2 { font-size: 13px; font-weight: 600; margin: 0 0 2px; color: var(--sub); text-transform: uppercase; letter-spacing: .04em; }
-  .panelSub { font-size: 11px; color: var(--sub); margin: 0 0 12px; }
-  .panelHead { display: flex; justify-content: space-between; align-items: flex-start; }
-  .badge { text-align: right; }
-  .badge .big { font-size: 19px; font-weight: 700; }
-  .badge .tiny { font-size: 10.5px; color: var(--sub); }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  td, th { padding: 7px 0; border-top: 1px solid var(--border); text-align: left; }
-  th { color: var(--sub); font-weight: 500; font-size: 11.5px; border-top: none; }
-  .muted { color: var(--sub); }
-  canvas { max-height: 200px; }
-  #err { display:none; color: var(--red); font-size:13px; }
-  .gaugeWrap { margin-bottom: 4px; }
-  .gaugeLabel { font-size: 11px; color: var(--sub); text-transform: uppercase; letter-spacing: 0.03em; margin: 0 0 6px; }
-  .gaugeValue { font-size: 18px; font-weight: 600; margin: 0 0 4px; }
-  .gaugeSub { font-size: 11px; color: var(--sub); margin: 0 0 8px; }
-  .gaugeBar { height: 8px; border-radius: 4px; background: var(--panel-2); overflow: hidden; }
-  .gaugeFill { height: 100%; border-radius: 4px; }
-  .sessionWrap { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-  .sessionDonut { position: relative; flex-shrink: 0; width: 160px; height: 160px; }
-  .sessionLegend { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
-  .sessionLegend .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-  .sessionLegend .row .name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
-  .sessionLegend .row .name .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sessionLegend .row .muted { white-space: nowrap; flex-shrink: 0; }
-  .reasonBar { margin-bottom: 12px; }
-  .reasonBar:last-child { margin-bottom: 0; }
-  .reasonBarHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; font-size: 11.5px; margin-bottom: 4px; }
-  .reasonBarHead > span:first-child { flex: 1; min-width: 0; }
-  .reasonBarHead .muted { white-space: nowrap; flex-shrink: 0; }
-  .chartsGrid { display: grid; grid-template-columns: 1fr; gap: 16px; }
-  .legendRow { display: flex; gap: 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--sub); flex-wrap: wrap; }
-  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; flex-shrink: 0; }
-  .eqControls { display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-  .pillGroup { display: flex; gap: 2px; background: var(--panel-2); border-radius: 8px; padding: 2px; }
-  .pillBtn { font-size: 11px; padding: 4px 10px; border: none; border-radius: 6px; background: transparent; color: var(--sub); cursor: pointer; font-family: inherit; }
-  .pillBtn.active { background: var(--panel); color: var(--text); font-weight: 600; }
-  .eqSelect { font-size: 11.5px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-family: inherit; }
-  .panelNav { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .navBtn { font-size: 13px; width: 26px; height: 26px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-2); color: var(--text); cursor: pointer; font-family: inherit; display: flex; align-items: center; justify-content: center; }
-  .navBtn:disabled { opacity: .35; cursor: default; }
-  .navLabel { font-size: 10.5px; color: var(--sub); min-width: 78px; text-align: center; }
-  @media (min-width: 640px) { .chartsGrid { grid-template-columns: 1fr 1fr; } }
+:root{--bg:#0E0E0E;--pn:#181818;--bd:#3A3220;--bd2:#2A2A2A;--tx:#ECE7DC;--mt:#9C9584;--lb:#B8AD95;--up:#97C459;--dn:#F09595;--wn:#EF9F27;--gd:#EFB94A;--sc:#EFB94A;--ed:#5DCAA5;--md:#AFA9EC;--mn:#F0997B}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:13px;-webkit-font-smoothing:antialiased}
+.nm,.lb,.brand{font-family:Rajdhani,Inter,sans-serif;font-weight:500}
+.wrap{max-width:1280px;margin:0 auto;padding:14px 14px 90px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2px 2px 10px;border-bottom:.5px solid var(--bd);margin-bottom:12px}
+.top .l,.top .r{display:flex;align-items:center;gap:12px}
+.sub{display:none}
+.brand{font-size:19px;letter-spacing:.2em}
+.mt{color:var(--mt)}.up{color:var(--up)}.dn{color:var(--dn)}.wn{color:var(--wn)}.gd{color:var(--gd)}
+.nm{font-size:15px}
+.pn{background:var(--pn);border:.5px solid var(--bd);border-radius:12px;padding:12px 14px;min-width:0}
+.lb{font-size:12px;letter-spacing:.12em;color:var(--lb);margin:0 0 8px;text-transform:uppercase}
+.rw{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}
+.rw>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:8px;flex:none}
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:7px;border:.5px solid #6A5830;color:var(--tx);font-size:12.5px;line-height:1;cursor:pointer;background:transparent;white-space:nowrap;font-family:Inter,sans-serif;text-decoration:none}
+.bt.ok{border-color:#3B6D11;color:var(--up)}.bt.no{border-color:#A32D2D;color:var(--dn)}.bt.sel{background:#2A2418;border-color:var(--gd);color:var(--gd)}
+.seg{display:inline-flex;gap:4px;flex-wrap:wrap}.seg .bt{height:26px;padding:0 10px;font-size:12px}
+.nu{display:grid;gap:10px;grid-template-columns:minmax(0,.95fr) minmax(0,1.5fr) minmax(0,1.05fr);grid-template-areas:"sys core wait" "risk core audit" "res res pos" "agent agent agent" "ask ask ask"}
+.a-sys{grid-area:sys}.a-risk{grid-area:risk}.a-core{grid-area:core}.a-wait{grid-area:wait}.a-audit{grid-area:audit}.a-res{grid-area:res}.a-pos{grid-area:pos}.a-agent{grid-area:agent}.a-ask{grid-area:ask}
+.waits .it{padding:8px 0 10px;border-bottom:.5px solid var(--bd2)}.waits .it:last-child{border-bottom:0}
+.it .t{font-weight:500}.it .s{color:var(--mt);margin:3px 0 8px}
+.bar{height:6px;background:var(--bd2);border-radius:3px}.bar>div{height:6px;background:var(--gd);border-radius:3px}
+.corebox{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:12px;align-items:center}
+@keyframes r1{to{transform:rotate(360deg)}}@keyframes r2{to{transform:rotate(-360deg)}}@keyframes pl{50%{opacity:.3}}
+.o1{transform-origin:120px 120px;animation:r1 13s linear infinite}.o2{transform-origin:120px 120px;animation:r2 21s linear infinite}.o3{transform-origin:120px 120px;animation:r1 33s linear infinite}.ps{animation:pl 2.6s ease-in-out infinite}
+.core.stop .o1,.core.stop .o2,.core.stop .o3,.core.stop .ps{animation-play-state:paused}
+@media (prefers-reduced-motion:reduce){.o1,.o2,.o3,.ps{animation:none}}
+.ask{display:flex;align-items:center;gap:10px}
+.ask .in{flex:1;height:32px;border:.5px solid var(--bd);border-radius:7px;display:flex;align-items:center;padding:0 12px;color:#7A7468;min-width:0;text-decoration:none}
+details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+.sumline{display:none}
+.tabsTop{display:flex;gap:6px}.tabsBot{display:none}
+.view{display:none}.view.on{display:block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-family:Rajdhani,Inter,sans-serif;font-weight:500;color:var(--lb);text-align:right;padding:6px;border-bottom:.5px solid var(--bd2);letter-spacing:.05em}
+th:first-child,td:first-child{text-align:left}
+td{padding:7px 6px;text-align:right;border-bottom:.5px solid var(--bd2);white-space:nowrap}
+.kpi{display:grid;gap:10px;grid-template-columns:repeat(5,minmax(0,1fr))}
+.an2{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin-top:10px}
+.big{font-size:24px}.cap{font-size:11px;color:var(--mt);margin-top:2px}
+.legend{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:8px}
+.legend .lg{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;border:.5px solid var(--bd2);cursor:pointer;color:var(--mt)}
+.legend .lg.on{color:var(--tx);border-color:#6A5830}
+.hbar{display:flex;align-items:center;gap:8px;padding:4px 0}.hbar .lab{width:84px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hbar .trk{flex:1;height:8px;background:var(--bd2);border-radius:4px;position:relative}.hbar .val{width:92px;text-align:right;flex:none;white-space:nowrap}
+.ch{display:grid;grid-template-columns:58px minmax(0,1fr);gap:6px}
+.ch .ya{position:relative;font-family:Rajdhani,Inter;font-size:12px;color:var(--mt);text-align:right}
+.ch .xa{grid-column:2;display:flex;justify-content:space-between;font-family:Rajdhani,Inter;font-size:12px;color:var(--mt)}
+.pauseIcon{display:none}
+.msg{max-width:420px;margin:80px auto;text-align:center;color:var(--mt);line-height:1.6}
+.empty{color:var(--mt);font-size:12px;padding:4px 0}
+@media (max-width:900px){
+  .wrap{padding:12px 12px 86px}
+  .nu{grid-template-columns:minmax(0,1fr);grid-template-areas:"core" "wait" "pos" "agent" "res" "sys" "risk" "audit" "ask"}
+  .kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .an2{grid-template-columns:minmax(0,1fr)}
+  .tabsTop{display:none}
+  .tabsBot{display:flex;position:fixed;left:0;right:0;bottom:0;background:#111;border-top:.5px solid var(--bd);padding:8px 12px calc(8px + env(safe-area-inset-bottom));gap:8px;z-index:5}
+  .tabsBot .bt{flex:1;height:40px;font-size:15px}
+  .hideM{display:none!important}
+  .sub{display:block;font-size:12px;color:var(--mt);margin:-6px 2px 12px}
+  .sumline{display:flex}
+  .pauseIcon{display:inline-flex;height:30px;width:34px;padding:0}
+  .ask .pz{display:none}
+  .top{gap:6px}.top .l,.top .r{gap:8px;min-width:0}.brand{font-size:17px;letter-spacing:.14em}
+  .top .r .up,.top .r .dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+}
+@media (max-width:380px){.top .r .stTxt{display:none}}
+html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
 </head>
 <body>
-<div class="topbar"><div class="logo">A</div><h1>Aurum Dashboard</h1></div>
-<p class="updated" id="updated">loading...</p>
-<p id="err">Could not load data.json - try again in a few minutes (the script writes an update every 3 min).</p>
-<div class="centNote">This is a cent-account (1 USD = 100 USC). All $ figures below are already converted to real USD.</div>
+<div class="wrap" id="app"><div class="msg" id="msg">Dashboard laden...</div></div>
 
-<div class="sectionLabel">All-time</div>
-<div class="grid" id="kpiCards"></div>
-
-<div class="sectionLabel">Account now</div>
-<div class="grid" id="cards"></div>
-
-<div class="panel" style="margin-top: 16px;">
-  <h2>Performance gauges (all-time)</h2>
-  <div class="grid" id="gauges"></div>
-</div>
-
-<div class="panel">
-  <h2>Per Pair</h2>
-  <p class="panelSub">Live drawdown % of balance for currently open positions, plus all-time P/L, win rate and worst intraday drawdown per symbol</p>
-  <div class="grid" id="pairCards"></div>
-</div>
-
-<div class="panel">
-  <div class="panelHead">
-    <div><h2>Equity Curve</h2><p class="panelSub" id="eqSourceLine">Running total of realized profit/loss</p></div>
-    <div class="badge"><div class="big" id="eqCurrentVal">-</div><div class="tiny">current total</div></div>
-  </div>
-  <div class="eqControls">
-    <div class="pillGroup" id="eqWindowPills">
-      <button type="button" class="pillBtn active" data-w="all">All</button>
-      <button type="button" class="pillBtn" data-w="7">7D</button>
-      <button type="button" class="pillBtn" data-w="30">30D</button>
-    </div>
-    <select id="eqGran" class="eqSelect">
-      <option value="daily">Daily</option>
-      <option value="weekly">Weekly</option>
-      <option value="monthly">Monthly</option>
-    </select>
-  </div>
-  <canvas id="equityChart"></canvas>
-  <div class="legendRow" id="eqLegend"></div>
-</div>
-
-<div class="chartsGrid">
-  <div class="panel"><h2>P/L by Symbol</h2><p class="panelSub">Realized profit/loss per instrument</p><canvas id="symbolChart"></canvas></div>
-  <div class="panel"><h2>Trades by Session</h2><p class="panelSub">Asia / London / London-NY / NY</p>
-    <div class="sessionWrap">
-      <div class="sessionDonut"><canvas id="sessionChart"></canvas></div>
-      <div class="sessionLegend" id="sessionLegend"></div>
-    </div>
-  </div>
-</div>
-
-<div class="panel">
-  <div class="panelHead">
-    <div><h2>Daily P/L</h2><p class="panelSub" id="dailySub">Last 5 trading days</p></div>
-    <div class="panelNav">
-      <button type="button" class="navBtn" id="dailyPrev" title="Older days">&#8249;</button>
-      <span class="navLabel" id="dailyNavLabel"></span>
-      <button type="button" class="navBtn" id="dailyNext" title="Newer days">&#8250;</button>
-    </div>
-  </div>
-  <canvas id="dailyChart"></canvas>
-</div>
-<div class="panel"><h2>Close Reason Breakdown</h2><p class="panelSub">Top 4 reasons by trade count, rest grouped as Other</p><div id="reasonBars"></div></div>
-<div class="panel"><h2>Open Positions</h2><table id="posTable"><thead><tr><th>Pair</th><th>Lot</th><th style="text-align:right">P/L</th></tr></thead><tbody></tbody></table></div>
-<div class="panel">
-  <div class="panelHead">
-    <div><h2>Recent Activity</h2><p class="panelSub" id="closedSub">Last 5 closed trades</p></div>
-    <div class="panelNav">
-      <button type="button" class="navBtn" id="closedPrev" title="Older trades">&#8249;</button>
-      <span class="navLabel" id="closedNavLabel"></span>
-      <button type="button" class="navBtn" id="closedNext" title="Newer trades">&#8250;</button>
-    </div>
-  </div>
-  <table id="closedTable"></table>
-</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
 <script>
-function fmt(n) { n = n || 0; return (Math.round(n * 100) / 100).toFixed(2); }
-function fmtUsd(n) { n = n || 0; return (n >= 0 ? "+$" : "-$") + Math.abs(Math.round(n * 100) / 100).toFixed(2); }
-function pnlClass(n) { return n > 0 ? "pos" : (n < 0 ? "neg" : "neutral"); }
-function gaugeColor(pct) { return pct >= 55 ? "#34d399" : (pct >= 40 ? "#fbbf24" : "#f0475a"); }
-// Sluitreden-tokens komen als losse Engelse woorden uit de MT5/MT4-logs (zie GetCloseReason() in
-// PacBot_Custom_EA.mq5) - hier vertaald naar leesbare labels voor het dashboard.
-// 2026-09-16 (op verzoek van Rob: nette, correcte labels, PROJECT-BREED - dus zelfde tekst als
-// Get-PacBotReasonLabel in PacBot_AutoDeploy.ps1, die de Telegram-berichten labelt. Bij een
-// nieuwe/gewijzigde reden-token ALTIJD BEIDE plekken bijwerken, ze kunnen elkaar niet aanroepen
-// want deze draait in de browser en die server-side). Title Case i.p.v. sentence case, en
-// cross-credit/stuck-stack-ease/manual-extern-retroactief toegevoegd - die ontbraken hier
-// eerder, waardoor ze zonder vertaling als ruw token op het dashboard verschenen.
-var REASON_LABELS = {
-  "trailing-stop": "Trailing Stop",
-  "hard-stop-loss": "Hard Stop-Loss",
-  "weekend-close": "Weekend Close",
-  "news-filter": "News Filter",
-  "max-rescue-stop-loss": "Max Rescue Stop-Loss",
-  "long-open-eased-close": "Long-Open Easing (24-72h)",
-  "long-open-force-close": "Long-Open Force-Close (5d)",
-  "pretarget-profit-lock": "Early Profit Lock (Pullback Before Target)",
-  "unrecorded": "Unrecorded",
-  "cross-credit": "Cross-Credit Reduce",
-  "stuck-stack-ease": "Stuck-Stack Ease",
-  "fastpass": "Midas",
-  "manual-extern-retroactief": "Manual Close (Retroactive)",
-  "manual-extern": "Manual Close (EA position)",
-  "manual-own": "Manual Trade (own)",
-  "manual-partial": "Auto: partial profit",
-  "manual-pair": "Auto: pair close (worst + best, net profit)",
-  "manual-be": "Auto: break-even stop",
-  "manual-trail": "Auto: trailing stop",
-  "manual-draai": "Auto: trend turned",
-  "manual-nood": "Auto: emergency stop (10%)",
-  "edge-xau-london": "Gold London Breakout",
-  "edge-xau-london-stop": "Gold London Breakout (stop)",
-  "edge-xau-dag": "Gold Day Breakout",
-  "edge-xag-dag": "Silver Day Breakout",
-  "edge-xag-dag-stop": "Silver Day Breakout (stop)",
-  "edge-gbp-dag": "GBPUSD Day Breakout",
-  "edge-eur-rsi2": "EURUSD Trend Pullback",
-  "edge-gbp-rsi2": "GBPUSD Trend Pullback",
-  "edge-xau-m15": "Gold M15 Trend Breakout",
-  "edge-xau-m15-stop": "Gold M15 Trend Breakout (stop)",
-  "edge-xau-nyorb": "Gold NY Opening Range Breakout",
-  "edge-xau-trend": "Gold Daily Trend Follower",
-  "edge-xag-trend": "Silver Daily Trend Follower",
-  "edge-uso-trend": "Oil Daily Trend Follower",
-  "edge-xau-ribbon": "Gold EMA Ribbon H1",
-  "edge-xau-mstar": "Gold Morning Star H1",
-  "edge-xau-maandstart": "Gold Month-Start",
-  "unknown": "Unknown"
-};
-function reasonLabel(token) { return REASON_LABELS[token] || token; }
-
-// 2026-11-24: data.json is versleuteld (PBKDF2-SHA256 + AES-256-CBC). Wachtwoord 1x invullen, daarna onthouden op dit toestel.
 var DASH_KEY = "aurumDashPass";
-function b64ToBytes(s) { var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-function decryptDash(e, pass) {
-  var te = new TextEncoder();
-  return crypto.subtle.importKey("raw", te.encode(pass), "PBKDF2", false, ["deriveKey"])
-    .then(function(km) { return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64ToBytes(e.salt), iterations: e.iter, hash: "SHA-256" }, km, { name: "AES-CBC", length: 256 }, false, ["decrypt"]); })
-    .then(function(k) { return crypto.subtle.decrypt({ name: "AES-CBC", iv: b64ToBytes(e.iv) }, k, b64ToBytes(e.ct)); })
-    .then(function(buf) { return JSON.parse(new TextDecoder().decode(buf)); });
+function b64ToBytes(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+function decryptDash(e,pass){var te=new TextEncoder();return crypto.subtle.importKey("raw",te.encode(pass),"PBKDF2",false,["deriveKey"]).then(function(km){return crypto.subtle.deriveKey({name:"PBKDF2",salt:b64ToBytes(e.salt),iterations:e.iter,hash:"SHA-256"},km,{name:"AES-CBC",length:256},false,["decrypt"])}).then(function(k){return crypto.subtle.decrypt({name:"AES-CBC",iv:b64ToBytes(e.iv)},k,b64ToBytes(e.ct))}).then(function(buf){return JSON.parse(new TextDecoder().decode(buf))})}
+function fail(t){document.getElementById('app').innerHTML='<div class="msg">'+esc(t)+'</div>'}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function askAndDecrypt(e,label){
+  // eigen invulveld i.p.v. window.prompt (werkt ook waar pop-ups geblokkeerd zijn)
+  document.getElementById('app').innerHTML='<div class="msg"><div class="brand" style="color:#EFB94A;margin-bottom:14px">AURUM</div><form id="pw"><div style="margin-bottom:10px">'+esc(label)+'</div><input id="pwi" type="password" autocomplete="current-password" style="width:100%;height:40px;border-radius:8px;border:.5px solid #6A5830;background:#181818;color:#ECE7DC;padding:0 12px;font-size:15px"><button class="bt" style="margin-top:10px;width:100%;height:40px" type="submit">Openen</button></form></div>';
+  document.getElementById('pw').addEventListener('submit',function(ev){ev.preventDefault();var p=(document.getElementById('pwi').value||'').trim();if(!p)return;
+    decryptDash(e,p).then(function(d){try{localStorage.setItem(DASH_KEY,p)}catch(x){}go(d)},function(){askAndDecrypt(e,"Verkeerd wachtwoord, probeer opnieuw (hoofdlettergevoelig):")})});
 }
-function safeRender(d) { try { render(d); } catch (x) { dashFail("Dashboard error while drawing: " + x.message); } }
-function dashFail(msg) { var el = document.getElementById("err"); el.textContent = msg; el.style.display = "block"; document.getElementById("updated").textContent = ""; }
-function askAndDecrypt(e, label) {
-  var p = window.prompt(label + " (case-sensitive)");
-  if (p) { p = p.trim(); }
-  if (!p) { dashFail("Dashboard locked - reload the page to enter the password."); return; }
-  decryptDash(e, p).then(function(d) { try { localStorage.setItem(DASH_KEY, p); } catch (x) {} safeRender(d); },
-                         function() { askAndDecrypt(e, "Wrong password - try again:"); });
+var DATA_URL=(location.pathname.indexOf('/preview/')>=0?'../':'')+'data.json?t='+Date.now();
+fetch(DATA_URL).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(d){
+  if(d&&d.nokey){fail("Dashboard op slot: nog geen wachtwoord op de VPS.");return}
+  if(d&&d.ct){var saved=null;try{saved=localStorage.getItem(DASH_KEY)}catch(x){}
+    if(saved){decryptDash(d,saved).then(go,function(){try{localStorage.removeItem(DASH_KEY)}catch(x){}askAndDecrypt(d,"Dashboard-wachtwoord:")})}else askAndDecrypt(d,"Dashboard-wachtwoord:");return}
+  go(d)}).catch(function(){fail("Kon data.json niet laden. Probeer het over een paar minuten opnieuw.")});
+
+var C={tot:'#EFB94A',sc:'#EFB94A',ed:'#5DCAA5',mi:'#AFA9EC',my:'#F0997B',au:'#C8A25A',up:'#97C459',dn:'#F09595',mt:'#9C9584'};
+var CATN={sc:'Scalper',ed:'Edge',mi:'Midas',my:'Handmatig'};
+function fmt(v,sign){if(v==null||isNaN(v))return'—';var n=Math.abs(v).toFixed(2).replace('.',',');return(v<0?'−':(sign&&v>0?'+':''))+'$'+n}
+function cls(v){return v<0?'dn':(v>0?'up':'')}
+function fd(s){var p=s.split('-');return (+p[2])+'-'+(+p[1])}
+function tg(bot,payload){return bot?('https://t.me/'+bot+(payload?('?start='+payload):'')):'#'}
+
+function go(d){
+  try{render(d)}catch(x){fail('Fout bij tekenen: '+x.message)}
 }
-fetch("data.json?t=" + Date.now())
-  .then(function(r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
-  .then(function(d) {
-    if (d && d.nokey) { dashFail("Dashboard locked: no password set on the VPS yet (C:\\Scripts\\PacBot_Dashboard_Key.txt)."); return; }
-    if (d && d.ct) {
-      var saved = null; try { saved = localStorage.getItem(DASH_KEY); } catch (x) {}
-      if (saved) {
-        decryptDash(d, saved).then(function(dd) { safeRender(dd); },
-                                   function() { try { localStorage.removeItem(DASH_KEY); } catch (x) {} askAndDecrypt(d, "Dashboard password:"); });
-      } else { askAndDecrypt(d, "Dashboard password:"); }
-      return;
-    }
-    render(d);
-  })
-  .catch(function(e) { dashFail("Could not load data.json - try again in a few minutes (the script writes an update every 3 min)."); });
-
-function render(d) {
-  // 2026-09-13 (taak #140 - Rob zag live P/L in MT4 afwijken van het dashboard): "updated"
-  // hierboven is puur het moment dat DEZE PAGINA gebouwd/gepusht is, niet het moment waarop de
-  // account/positie-cijfers zelf zijn afgelezen - die twee kunnen uiteenlopen. account.asOf komt
-  // rechtstreeks uit de tijdkolom van de MT4-copier-logregel waar de live cijfers vandaan komen
-  // (zie Get-PacBotMT4LiveState in PacBot_AutoDeploy.ps1) - apart tonen zodat Rob altijd kan zien
-  // hoe vers de P/L die hij bekijkt daadwerkelijk is, i.p.v. dat aan te nemen.
-  var asOfTxt = (d.account && d.account.asOf) ? (" | live data as of: " + d.account.asOf) : "";
-  document.getElementById("updated").textContent = "updated: " + d.updated + asOfTxt;
-
-  // 2026-09-16: verplaatst naar het begin van render() (stond eerder pas rond de equity-curve-code,
-  // ver na de eerste plek - de nieuwe Close Reason-balken hieronder - die de kleuren nodig heeft;
-  // JS-var-hoisting zorgt er dan wel voor dat de naam bestaat, maar de WAARDE is pas na de originele
-  // regel gezet, dus die balken kregen ongedefinieerd (transparant) als kleur totdat dit verplaatst is).
-  var COL_SUB = "#8b8fa3", COL_BORDER = "#252838", COL_GREEN = "#34d399", COL_RED = "#f0475a", COL_ACCENT = "#7c6cf6", COL_ACCENT2 = "#5b8def", COL_AMBER = "#fbbf24";
-  var k = d.kpis || { netPnlAllTime: 0, totalTrades: 0, wins: 0, losses: 0, winRate: 0, profitFactor: 0 };
-  var reasonBd = d.reasonBreakdown || [];
-  // 2026-08-21 FIX: winsCount/lossCount komen nu rechtstreeks van de server (k.wins/k.losses,
-  // per-trade geteld) i.p.v. hier zelf (fout) gereconstrueerd te worden uit de som per
-  // sluitreden-groep - zie de uitgebreide toelichting bij "kpis" in Build-PacBotDashboardSnapshot.
-  var winsCount = k.wins || 0, lossCount = k.losses || 0;
-
-  // Reward/risk-ratio (gem. winst t.o.v. gem. verlies) - alleen zinvol als er al verliezende
-  // trades zijn geweest, anders blijft het leeg i.p.v. een misleidende deling-door-nul.
-  var avgWin = k.avgWin || 0, avgLoss = k.avgLoss || 0;
-  var rrText = (avgLoss !== 0) ? (fmt(Math.abs(avgWin / avgLoss)) + ":1 reward/risk") : "";
-
-  var kpiCards = [
-    { label: "Net P/L (all-time)", value: fmtUsd(k.netPnlAllTime), cls: pnlClass(k.netPnlAllTime) },
-    { label: "Win / Loss", value: winsCount + " / " + lossCount, sub: k.totalTrades + " total trades", cls: "" },
-    { label: "Win Rate (all-time)", value: fmt(k.winRate) + "%", cls: (k.winRate >= 50 ? "pos" : "neg") },
-    { label: "Profit Factor", value: fmt(k.profitFactor), cls: (k.profitFactor >= 1 ? "pos" : "neg") },
-    { label: "Avg win / avg loss", value: '<span class="pos">' + fmtUsd(avgWin) + '</span> / <span class="neg">' + fmtUsd(avgLoss) + '</span>', sub: rrText, cls: "" }
-  ];
-  document.getElementById("kpiCards").innerHTML = kpiCards.map(function(c) {
-    return '<div class="card"><p class="label">' + c.label + '</p><p class="value ' + c.cls + '">' + c.value + '</p>' + (c.sub ? '<p class="sub">' + c.sub + '</p>' : '') + '</div>';
-  }).join("");
-
-  var a = d.account || {};
-  // "Margin Level 2768%" is voor de meeste mensen niet direct intuitief - hier extra omgerekend
-  // naar een concreet $-bedrag + percentage van de equity (op verzoek Rob), marginLevel% =
-  // equity/margin*100 => margin = equity*100/marginLevel. Alleen tonen als er echt marge in
-  // gebruik is (marginLevel > 0), anders (geen open posities) blijft de sub-regel leeg.
-  var marginSub = "";
-  if (a.marginLevel > 0 && a.equity > 0) {
-    var marginUsed = (a.equity * 100) / a.marginLevel;
-    var exposurePct = (marginUsed / a.equity) * 100;
-    marginSub = "$" + fmt(marginUsed) + " used (" + fmt(exposurePct) + "% of equity)";
-  }
-  // 2026-08-26 (op verzoek van Rob - "de actuele Drawdown in % wil ik live zien"): drijvend
-  // (nog open, ongerealiseerd) resultaat over ALLE open posities samen, live meegestuurd elke
-  // dashboard-cyclus (~3 min) vanuit Build-PacBotDashboardSnapshot. Dit is bewust iets ANDERS
-  // dan de bestaande "Biggest pullback"-regel onder de equity-curve (dat is geschiedenis van
-  // gerealiseerde trades) en de Margin Level-kaart (dat gaat over marge-gebruik, niet P/L).
-  var floatingPct = (typeof a.floatingPnlPercent === "number") ? a.floatingPnlPercent : 0;
-  var cards = [
-    { label: "Balance", value: "$" + fmt(a.balance), cls: "" },
-    { label: "Equity", value: "$" + fmt(a.equity), cls: "" },
-    { label: "Floating P/L (live)", value: fmtUsd(a.floatingPnl || 0), cls: pnlClass(a.floatingPnl || 0), sub: fmt(floatingPct) + "% of balance" },
-    { label: "Margin Level", value: fmt(a.marginLevel) + "%", cls: (a.marginLevel < 200 ? "neg" : "pos"), sub: marginSub },
-    { label: "Today P/L", value: fmtUsd(d.todayPnl), cls: pnlClass(d.todayPnl) }
-  ];
-  document.getElementById("cards").innerHTML = cards.map(function(c) {
-    return '<div class="card"><p class="label">' + c.label + '</p><p class="value ' + c.cls + '">' + c.value + '</p>' + (c.sub ? '<p class="sub">' + c.sub + '</p>' : '') + '</div>';
-  }).join("");
-
-  // 2026-09-16 (op verzoek van Rob, dashboard-brainstorm): de oude gauges (Win rate + Profit
-  // factor) waren een exacte duplicatie van de "All-time"-kaarten hierboven - zelfde cijfers, twee
-  // keer getoond. Vervangen door drie NIEUWE, niet-overlappende cijfers: Expectancy/Trade (gemiddeld
-  // resultaat per trade, INCLUSIEF verliezen - het eerlijkste "loont dit systeem gemiddeld"-cijfer),
-  // Profitable Days (hoeveel van de trading-dagen per saldo positief sloten - andere invalshoek dan
-  // per-trade winrate) en Best Symbol (bleef, want stond niet elders dubbel). "Streak" (huidige
-  // winst/verlies-reeks) is bewust NIET toegevoegd - Rob: "dat huidige streak zegt mij niets".
-  // Best Symbol blijft ongewijzigd berekend (hoogste all-time P/L uit symbolBreakdown).
-  var topSymbolShare = 0;
-  if (d.symbolBreakdown && d.symbolBreakdown.length) {
-    var sorted = d.symbolBreakdown.slice().sort(function(x, y) { return y.pnl - x.pnl; });
-    topSymbolShare = sorted[0];
-  }
-  // Expectancy/trade: netPnlAllTime / totalTrades (dus verliezende trades tellen gewoon mee, geen
-  // aparte winst-only middeling). Balkvulling: t.o.v. de gemiddelde winst (avgWin) - een expectancy
-  // die de gemiddelde winst nadert (>=55%) is sterk, ver eronder (<40%) is zwak. Puur visueel, de
-  // exacte $-waarde in de tekst erboven is het harde cijfer.
-  var expectancy = k.totalTrades > 0 ? (k.netPnlAllTime / k.totalTrades) : 0;
-  var expectancyPct = avgWin > 0 ? Math.max(0, Math.min(100, (expectancy / avgWin) * 100)) : 0;
-  // Profitable days: uit d.dailyPnl (per-dag P/L, zie dailyPnl in Build-PacBotDashboardSnapshot) -
-  // dat venster beslaat al de volledige betrouwbare projectgeschiedenis sinds 2026-08-19 (de
-  // 45-dagen-cap daar is ruim boven het aantal trading-dagen tot nu toe), dus dit is ECHT
-  // all-time, geen slidend venster - zie Rob's vraag hierover (moet vanaf het begin van het
-  // project tellen, niet alleen recente dagen).
-  var dailyAll = d.dailyPnl || [];
-  var profitableDaysCount = dailyAll.filter(function(x) { return x.pnl > 0; }).length;
-  var profitableDaysPct = dailyAll.length > 0 ? (profitableDaysCount / dailyAll.length) * 100 : 0;
-  var gauges = [
-    { label: "Expectancy / Trade", pct: expectancyPct, text: fmtUsd(expectancy), sub: "per trade, incl. losses" },
-    { label: "Profitable Days", pct: profitableDaysPct, text: fmt(profitableDaysPct) + "%", sub: profitableDaysCount + " of " + dailyAll.length + " trading days" },
-    { label: "Best Symbol", pct: topSymbolShare ? topSymbolShare.winRate : 0, text: topSymbolShare ? topSymbolShare.symbol : "-", sub: topSymbolShare ? (fmtUsd(topSymbolShare.pnl) + " &middot; " + fmt(topSymbolShare.winRate) + "% wr") : "" }
-  ];
-  document.getElementById("gauges").innerHTML = gauges.map(function(g) {
-    var pct = Math.max(0, Math.min(100, g.pct));
-    return '<div class="gaugeWrap"><p class="gaugeLabel">' + g.label + '</p><p class="gaugeValue">' + g.text + '</p><p class="gaugeSub">' + g.sub + '</p><div class="gaugeBar"><div class="gaugeFill" style="width:' + pct + '%;background:' + gaugeColor(pct) + '"></div></div></div>';
-  }).join("");
-
-  // 2026-09-13 (op verzoek van Rob, taak #141/#158/#162: "ik mis nog een per pair name card" +
-  // "nu lijkt het alsof Xauusd nooit een max DD% heeft geraakt"): een kaart per symbool met naam,
-  // all-time P/L, win rate Ã©n worstDD (het diepste dieptepunt/MAE dat dit paar ooit onderweg raakte,
-  // ook als de stack zelf alweer winstgevend gesloten is - zie server-side changelog bij
-  // $symbolBreakdown in Build-PacBotDashboardSnapshot). Gesorteerd op P/L, net als de bar chart.
-  // 2026-09-14 (op verzoek van Rob, taak #174: liet een screenshot van precies deze kaart zien en
-  // zei "dit is nog steeds niet wat ik wil - ik wil dat er getoond wordt wat de LIVE/HUIDIGE
-  // posities de DD% inneemt van mijn balans") - liveDDPercent (server-side berekend, zie
-  // changelog daar) is nu de PROMINENTE regel op de kaart zodra dit paar daadwerkelijk open
-  // staat: drijvend verlies van de HUIDIGE positie(s) op dit paar, als % van de HUIDIGE balance.
-  // De oude, historische worstDD (overleeft gesloten stacks) blijft eronder staan als kleinere,
-  // gedempte referentieregel - dat cijfer is nog steeds nuttig (taak #158), maar niet meer wat
-  // Rob als eerste/hoofdcijfer wil zien.
-  var pairSorted = (d.symbolBreakdown || []).slice().sort(function(x, y) { return y.pnl - x.pnl; });
-  document.getElementById("pairCards").innerHTML = pairSorted.map(function(s) {
-    var wdd = (typeof s.worstDD === "number") ? s.worstDD : 0;
-    var wddColor = wdd <= -10 ? "#f0475a" : (wdd <= -3 ? "#fbbf24" : "#8a94a6");
-    var liveDD = (typeof s.liveDDPercent === "number") ? s.liveDDPercent : 0;
-    var liveDDColor = liveDD >= 5 ? "#f0475a" : (liveDD >= 2 ? "#fbbf24" : "#8a94a6");
-    var liveLine = s.hasOpenPosition
-      ? '<p class="sub" style="color:' + liveDDColor + ';font-weight:600">Live DD: -' + liveDD.toFixed(2) + '% of balance (' + fmtUsd(s.liveOpenPnl) + ' open)</p>'
-      : '<p class="sub" style="color:#8a94a6">No open position right now</p>';
-    return '<div class="card"><p class="label">' + s.symbol + '</p><p class="value ' + pnlClass(s.pnl) + '">' + fmtUsd(s.pnl) + '</p>' +
-      '<p class="sub">' + s.count + ' trades &middot; ' + fmt(s.winRate) + '% win</p>' +
-      liveLine +
-      '<p class="sub" style="color:' + wddColor + '">All-time worst intraday DD: ' + fmtUsd(wdd) + '</p></div>';
-  }).join("") || '<div class="muted">no closed trades yet</div>';
-
-  // 2026-09-16 (op verzoek van Rob, dashboard-brainstorm): van tabel naar horizontale balken -
-  // visueel meteen duidelijk welke sluitreden domineert, i.p.v. cijfers moeten aflezen. trailing-stop
-  // is verreweg de grootste categorie (normale winstneming), waardoor de overige redenen op een
-  // lineaire schaal bijna onzichtbaar zouden worden - vandaar (a) een minimumbreedte zodat elke balk
-  // zichtbaar blijft, en (b) alleen de top 4 redenen (op aantal trades) los getoond, de rest
-  // samengevoegd tot "Other (Nx)" zodat het overzicht niet dichtslibt naarmate er nieuwe, zeldzame
-  // sluitredenen bijkomen. Rob zag dit exact zo als mockup en akkoord: "ik vind het netjes zo".
-  var reasonSorted = reasonBd.slice().sort(function(x, y) { return y.count - x.count; });
-  var reasonTop = reasonSorted.slice(0, 4);
-  var reasonRest = reasonSorted.slice(4);
-  var reasonRows = reasonTop.slice();
-  if (reasonRest.length > 0) {
-    var restCount = reasonRest.reduce(function(sum, r) { return sum + r.count; }, 0);
-    var restPnl = reasonRest.reduce(function(sum, r) { return sum + r.pnl; }, 0);
-    reasonRows.push({ reason: "Other (" + reasonRest.length + " reasons)", count: restCount, pnl: restPnl, isOther: true });
-  }
-  var reasonMaxCount = reasonRows.length > 0 ? Math.max.apply(null, reasonRows.map(function(r) { return r.count; })) : 0;
-  document.getElementById("reasonBars").innerHTML = reasonRows.length > 0 ? reasonRows.map(function(r) {
-    var label = r.isOther ? r.reason : reasonLabel(r.reason);
-    var widthPct = reasonMaxCount > 0 ? Math.max(3, (r.count / reasonMaxCount) * 100) : 3;
-    var barColor = r.pnl >= 0 ? COL_GREEN : COL_RED;
-    return '<div class="reasonBar"><div class="reasonBarHead"><span>' + label + '</span><span class="muted">' + r.count + ' trades &middot; <span class="' + pnlClass(r.pnl) + '">' + fmtUsd(r.pnl) + '</span></span></div><div class="gaugeBar"><div class="gaugeFill" style="width:' + widthPct + '%;background:' + barColor + '"></div></div></div>';
-  }).join("") : '<div class="muted">no closed trades yet</div>';
-
-  // 2026-09-15 (op verzoek van Rob): DD%-kolom hier weggehaald - stond al bij "Per Pair" hierboven
-  // (live drawdown %) en was hier altijd 0.0% dus voegde niets toe.
-  var posRows = (d.openPositions || []).map(function(p) {
-    return "<tr><td>" + p.symbol + " " + p.direction + "</td><td>" + p.lot + "</td><td style=\"text-align:right\" class=\"" + pnlClass(p.pnl) + "\">" + fmtUsd(p.pnl) + "</td></tr>";
-  }).join("");
-  document.querySelector("#posTable tbody").innerHTML = posRows || '<tr><td colspan="3" class="muted">no open positions</td></tr>';
-
-  // 2026-08-26 (op verzoek van Rob: "ik wil 5 zichtbaar hebben en de mogelijkheid oudere te
-  // zien"): de server stuurt nu tot 60 trades mee (was 10) - hier standaard de nieuwste 5 tonen
-  // (recentClosed staat al reverse-chronologisch, nieuwste eerst), met vorige/volgende om door de
-  // rest te bladeren zonder de pagina met meer dan 5 rijen tegelijk vol te zetten.
-  var closedFull = d.recentClosed || [];
-  var CLOSED_PAGE = 5;
-  var closedOffset = 0;
-
-  function renderClosedTable() {
-    var page = closedFull.slice(closedOffset, closedOffset + CLOSED_PAGE);
-    var closedRows = page.map(function(c) {
-      return "<tr><td>" + c.symbol + " " + c.direction + "</td><td class=\"muted\">" + reasonLabel(c.reason || "") + "</td><td style=\"text-align:right\" class=\"" + pnlClass(c.pnl) + "\">" + fmtUsd(c.pnl) + "</td></tr>";
-    }).join("");
-    document.getElementById("closedTable").innerHTML = closedRows || '<tr><td class="muted">no recent closes yet</td></tr>';
-
-    document.getElementById("closedNavLabel").textContent = closedFull.length
-      ? ((closedOffset + 1) + "-" + Math.min(closedOffset + CLOSED_PAGE, closedFull.length) + " of " + closedFull.length)
-      : "";
-    document.getElementById("closedPrev").disabled = (closedOffset + CLOSED_PAGE) >= closedFull.length;
-    document.getElementById("closedNext").disabled = (closedOffset === 0);
-  }
-
-  renderClosedTable();
-  document.getElementById("closedPrev").addEventListener("click", function() {
-    closedOffset = Math.min(closedOffset + CLOSED_PAGE, Math.max(0, closedFull.length - CLOSED_PAGE));
-    renderClosedTable();
-  });
-  document.getElementById("closedNext").addEventListener("click", function() {
-    closedOffset = Math.max(0, closedOffset - CLOSED_PAGE);
-    renderClosedTable();
-  });
-
-  var MONTH_NAMES = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  function shortDate(t) {
-    var m = /^(\d{4})\.(\d{2})\.(\d{2})/.exec(t || "");
-    return m ? (MONTH_NAMES[parseInt(m[2], 10) - 1] + " " + parseInt(m[3], 10)) : (t || "");
-  }
-
-  // 2026-08-26 (op verzoek van Rob: "wat gebeurt er met oudere dagen, kan ik die terughalen"):
-  // de server stuurt nu tot 45 dagbalken mee (was 5) - het chart zelf blijft standaard maar de
-  // laatste 5 tonen (dailyOffset=0), met vorige/volgende om verder terug te bladeren door de rest.
-  var dailyFull = d.dailyPnl || [];
-  var DAILY_PAGE = 5;
-  var dailyOffset = 0;
-  var dailyChartInstance = null;
-
-  function dailyPageSlice() {
-    var end = dailyFull.length - dailyOffset;
-    var start = Math.max(0, end - DAILY_PAGE);
-    return dailyFull.slice(start, end);
-  }
-
-  function renderDailyChart() {
-  var page = dailyPageSlice();
-  var dayLabels = page.map(function(x) { return [shortDate(x.date), x.count + " trades"]; });
-  var dayValues = page.map(function(x) { return x.pnl; });
-  var dayCounts = page.map(function(x) { return x.count; });
-  // Value-label plugin: schrijft het $-bedrag (+ aantal trades) altijd BOVEN de balk, ook als
-  // die zelf te klein is om af te lezen (bv. een dag met maar $0.14 winst naast een dag met
-  // $3+) - anders is zo'n kleine balk zonder te hoveren niet van $0 te onderscheiden.
-  var dayValueLabelPlugin = {
-    id: "dayValueLabel",
-    afterDatasetsDraw: function(chart) {
-      var ctx = chart.ctx;
-      var meta = chart.getDatasetMeta(0);
-      ctx.save();
-      ctx.font = "600 11px -apple-system, Segoe UI, Roboto, sans-serif";
-      ctx.textAlign = "center";
-      meta.data.forEach(function(bar, i) {
-        var v = dayValues[i];
-        // 2026-08-25 FIX (Rob liet screenshot zien: laatste balk (verlies-dag) miste het
-        // $-label, alleen "trades" was zichtbaar): bar.y is voor Chart.js het puntje van de
-        // balk dat NIET op de nullijn zit - voor een POSITIEVE balk ligt dat BOVEN de nullijn
-        // (kleinere pixel-y), voor een NEGATIEVE balk ligt dat ONDER de nullijn (grotere
-        // pixel-y, canvas-y loopt omlaag). De oude code deed altijd "bar.y - 8"/"bar.y - 20"
-        // (omhoog) - voor een positieve balk is dat "weg van de balk, het lege gebied in"
-        // (correct), maar voor een negatieve balk juist "terug de balk IN" (richting de
-        // nullijn) - dus het label viel over de rode balk heen en was daardoor onleesbaar/
-        // onzichtbaar. Nu: voor negatieve balken de offsets omdraaien (omlaag i.p.v. omhoog),
-        // zodat het label ook dan in de lege ruimte ONDER de balk terechtkomt - symmetrisch
-        // met hoe het al voor positieve balken werkte.
-        // 2026-08-25 v2 (Rob: "niet echt mooi, prijs vermelding staat te dicht op de balk" +
-        // bij de verlies-balk viel het label nog over de "Aug 25"-as-tekst heen): twee
-        // aanpassingen. (1) Basis-afstand tot de balk van 8 naar 14px, en het tweede regeltje
-        // (trades-aantal) niet meer 12px verder maar 16px verder (dus 14+16=30 i.p.v. 8+12=20)
-        // - meer lucht tussen tekst en balk, en tussen de twee regels onderling, voor ZOWEL
-        // positieve als negatieve balken. (2) Voor het as-tekst-probleem: zie de nieuwe
-        // suggestedMin op de y-as hieronder - dat geeft een kleine verlies-balk als deze
-        // gegarandeerd meer verticale ruimte tot de onderkant van het plot-gebied, ongeacht hoe
-        // klein het werkelijke verlies is.
-        var isNeg = v < 0;
-        var valueY = isNeg ? (bar.y + 14) : (bar.y - 14);
-        var countY = isNeg ? (bar.y + 30) : (bar.y - 30);
-        // 2026-10-22 (Rob: "Daily P/L moet netter"): alleen het bedrag bij de balk; het aantal trades staat nu als 2e regel
-        // onder de datum op de x-as (geen overlappende tekst meer).
-        ctx.fillStyle = v >= 0 ? COL_GREEN : COL_RED;
-        ctx.fillText(fmtUsd(v), bar.x, isNeg ? (bar.y + 16) : (bar.y - 8));
-      });
-      ctx.restore();
-    }
-  };
-  if (dailyChartInstance) { dailyChartInstance.destroy(); }
-  dailyChartInstance = new Chart(document.getElementById("dailyChart"), {
-    type: "bar",
-    data: { labels: dayLabels, datasets: [{ data: dayValues, backgroundColor: dayValues.map(function(v) { return v >= 0 ? COL_GREEN : COL_RED; }), borderRadius: 4, maxBarThickness: 64 }] },
-    plugins: [dayValueLabelPlugin],
-    options: {
-      // 2026-08-25: bottom-padding toegevoegd (mirror van de bestaande top:26) - anders hebben
-      // de omgedraaide labels bij een grotere verlies-dag geen ruimte en worden ze alsnog
-      // afgesneden door de onderkant van de canvas.
-      layout: { padding: { top: 24, bottom: 8 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: function(item) { return fmtUsd(item.parsed.y) + " (" + dayCounts[item.dataIndex] + " trades)"; } } }
-      },
-      scales: {
-        x: { ticks: { color: COL_SUB, font: { size: 10 } }, grid: { display: false } },
-        // 2026-08-25: suggestedMin toegevoegd - zonder dit schaalt Chart.js de y-as strak rond
-        // de werkelijke data (bv. tot -$1 bij een verlies van -$0.44), waardoor het plot-gebied
-        // vlak onder de nullijn ophoudt en de omlaag-geplaatste labels van een KLEINE
-        // verlies-balk alsnog over de as-datumtekst eronder heen vielen. -2 geeft altijd wat
-        // extra lucht, ongeacht hoe klein het werkelijke verlies is; bij een groter verlies dan
-        // -2 schaalt de as gewoon vanzelf verder mee (suggestedMin is een ondergrens, geen cap).
-        // 2026-08-25 v3 (Rob, na screenshot: "13 trades"-regel nog te dicht op "Aug 25"-label):
-        // -2 bleek in de praktijk nog niet genoeg lucht voor een heel kleine verlies-balk zoals
-        // -$0.44 (countY = bar.y+30 kwam nog net over de as-tekst heen). -5 geeft ~60% meer
-        // pixel-ruimte onder de nullijn dan -2, ruim voldoende voor de 30px-offset + teksthoogte.
-        y: { grace: "15%", ticks: { color: COL_SUB, callback: function(v) { return (v >= 0 ? "$" : "-$") + Math.abs(v); } }, grid: { color: COL_BORDER } }
-      }
-    }
-  });
-
-  document.getElementById("dailyNavLabel").textContent = page.length
-    ? (shortDate(page[0].date) + " - " + shortDate(page[page.length - 1].date))
-    : "";
-  document.getElementById("dailyPrev").disabled = (dailyFull.length - dailyOffset - DAILY_PAGE) <= 0;
-  document.getElementById("dailyNext").disabled = (dailyOffset === 0);
-  }
-
-  renderDailyChart();
-  document.getElementById("dailyPrev").addEventListener("click", function() {
-    dailyOffset = Math.min(dailyOffset + DAILY_PAGE, Math.max(0, dailyFull.length - DAILY_PAGE));
-    renderDailyChart();
-  });
-  document.getElementById("dailyNext").addEventListener("click", function() {
-    dailyOffset = Math.max(0, dailyOffset - DAILY_PAGE);
-    renderDailyChart();
-  });
-
-  // 2026-09-15 (op verzoek van Rob): altijd live sorteren op actuele all-time P/L (slecht -> goed,
-  // links -> rechts) i.p.v. de ongesorteerde server-volgorde, zodat de grootste staaf niet zomaar
-  // ergens in het midden kan staan. De dashboard-pagina ververst zichzelf niet automatisch (fetch
-  // gebeurt alleen bij page-load), dus dit "springt" nooit terwijl iemand zit te kijken.
-  var symSorted = (d.symbolBreakdown || []).slice().sort(function(x, y) { return x.pnl - y.pnl; });
-  var symLabels = symSorted.map(function(s) { return s.symbol; });
-  var symValues = symSorted.map(function(s) { return s.pnl; });
-  new Chart(document.getElementById("symbolChart"), {
-    type: "bar",
-    data: { labels: symLabels, datasets: [{ data: symValues, backgroundColor: symValues.map(function(v) { return v >= 0 ? COL_GREEN : COL_RED; }), borderRadius: 4 }] },
-    options: {
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(item) { return fmtUsd(item.parsed.y); } } } },
-      scales: {
-        x: { ticks: { color: COL_SUB, font: { size: 10 } }, grid: { display: false } },
-        y: { ticks: { color: COL_SUB, callback: function(v) { return (v >= 0 ? "$" : "-$") + Math.abs(v); } }, grid: { color: COL_BORDER } }
-      }
-    }
-  });
-
-  // d.time = "2026.08.20 23:44:33" (broker time). Equity-curve-controls (op verzoek Rob, 2026-08-24):
-  // een Daily/Weekly/Monthly-aggregatie-dropdown (leidend - bepaalt hoe grof de punten zijn, toont
-  // altijd de HELE historie) plus een All/7D/30D-tijdvenster (secundair - knipt oudere trades weg).
-  // Beide zijn te combineren (bv. Weekly + 30D). Herbouwt de grafiek volledig bij elke wijziging,
-  // want zowel de bucket-indeling als de pullback/"now"-markering hangen af van wat er zichtbaar is.
-  function parseEqTime(t) {
-    var m = /^(\d{4})\.(\d{2})\.(\d{2}) (\d{2}):(\d{2}):(\d{2})/.exec(t || "");
-    if (!m) return null;
-    return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10), parseInt(m[4], 10), parseInt(m[5], 10), parseInt(m[6], 10));
-  }
-  function eqDailyLabel(dt) { return MONTH_NAMES[dt.getMonth()] + " " + dt.getDate(); }
-  function eqWeekLabel(dt) {
-    var day = dt.getDay();
-    var diff = (day === 0 ? -6 : 1) - day; // terug naar maandag
-    var monday = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + diff);
-    return "Week of " + eqDailyLabel(monday);
-  }
-  function eqMonthLabel(dt) { return MONTH_NAMES[dt.getMonth()] + " " + dt.getFullYear(); }
-  function eqBucketKeyAndLabel(dt, gran) {
-    if (gran === "weekly") return eqWeekLabel(dt);
-    if (gran === "monthly") return eqMonthLabel(dt);
-    return eqDailyLabel(dt);
-  }
-
-  // 2026-11-04: bron van de curve tonen (MT4-accounthistorie = tot op de cent)
-  try { if (d.historyCheck) { var hc = d.historyCheck; document.getElementById("eqSourceLine").textContent = "Realized P/L from MT4 account history (profit + swap + commission, incl. broker summary orders) - exported " + hc.exportedAt; } } catch (e) {}
-  var eqRawPoints = (d.equityCurve || []).map(function(e) { return { dt: parseEqTime(e.time), cum: e.cum, time: e.time, ea: e.ea, me: e.me, fp: (typeof e.fp === "number" ? e.fp : 0) }; }).filter(function(p) { return p.dt; });
-  var eqHasSplit = eqRawPoints.length && typeof eqRawPoints[eqRawPoints.length - 1].ea === "number";   // 2026-11-05: lijnen EA vs Rob
-  var eqWindowVal = "all";
-
-  function eqPointBg(i, maxDDIdx, lastIdx) { if (i === maxDDIdx) return COL_RED; if (i === lastIdx) return "#fff"; return COL_ACCENT; }
-  function eqPointBorder(i, maxDDIdx, lastIdx) { if (i === maxDDIdx) return COL_RED; if (i === lastIdx) return COL_ACCENT; return "#0a0b10"; }
-
-  var eqChartInstance = null;
-
-  function renderEquityChart() {
-    var gran = document.getElementById("eqGran").value;
-    var points = eqRawPoints;
-    if (eqWindowVal !== "all" && points.length) {
-      var lastDt = points[points.length - 1].dt;
-      var cutoff = new Date(lastDt.getFullYear(), lastDt.getMonth(), lastDt.getDate() - parseInt(eqWindowVal, 10));
-      points = points.filter(function(p) { return p.dt >= cutoff; });
-    }
-
-    // Aggregeren: per bucket (dag/week/maand) de LAATSTE stand in die periode bewaren - dat is
-    // logisch de "eindstand" van die periode, net als hoe je een aandelenkoers per dag afsluit.
-    var bucketMap = {};
-    var bucketEA = {}, bucketMe = {}, bucketFp = {};
-    var bucketOrder = [];
-    points.forEach(function(p) {
-      var key = eqBucketKeyAndLabel(p.dt, gran);
-      if (!(key in bucketMap)) bucketOrder.push(key);
-      bucketMap[key] = p.cum;
-      bucketEA[key] = p.ea; bucketMe[key] = p.me; bucketFp[key] = p.fp;
-    });
-    var eqLabels = bucketOrder;
-    var eqValues = bucketOrder.map(function(k) { return bucketMap[k]; });
-    var eqEA = bucketOrder.map(function(k) { return bucketEA[k]; });
-    var eqMe = bucketOrder.map(function(k) { return bucketMe[k]; });
-    var eqFp = bucketOrder.map(function(k) { return bucketFp[k]; });   // 2026-11-16 FastPass-lijn
-    var eqHasFp = eqFp.some(function(v) { return v !== 0; });
-
-    var eqCurrent = eqValues.length ? eqValues[eqValues.length - 1] : 0;
-    var eqEl = document.getElementById("eqCurrentVal");
-    eqEl.textContent = fmtUsd(eqCurrent);
-    eqEl.className = "big " + pnlClass(eqCurrent);
-
-    // Grootste terugval (peak-to-trough) op het NIVEAU van de huidige weergave (dag/week/maand) -
-    // loopt eenmalig door de gebucketede reeks, houdt de tot-dan-toe hoogste stand bij en onthoudt
-    // het diepste punt daaronder. Puur informatief voor de legende onder de grafiek.
-    var peak = -Infinity, maxDD = 0, maxDDIdx = -1;
-    eqValues.forEach(function(v, i) {
-      if (v > peak) peak = v;
-      var dd = v - peak;
-      if (dd < maxDD) { maxDD = dd; maxDDIdx = i; }
-    });
-    var acctBalance = (d.account && d.account.balance) ? d.account.balance : 0;
-
-    // 2026-09-28 (op verzoek van Rob): "Biggest pullback" toonde tot nu toe het piek-naar-dal-
-    // verschil van de GECUMULEERDE gerealiseerde-winst-curve hierboven (maxDD) - dat kan meerdere
-    // trades op Ã©Ã©n dag bij elkaar optellen. Rob wil i.p.v. daarvan het dieptepunt van Ã‰Ã‰N LOS
-    // ticket ooit (bv. "XAUUSD's slechtste losse ticket ooit was ~-$0.87") - dat komt nu van de
-    // server (d.worstTicketTroughOverall, zelfde TICKET_CLOSE-bron als de per-paar-kaarten). Valt
-    // terug op de oude maxDD-curve-berekening als die data er nog niet is (bv. vlak na een
-    // dashboard-upgrade, voordat er al TICKET_CLOSE-data verzameld is).
-    var wt = d.worstTicketTroughOverall;
-    var pullbackVal = wt ? wt.value : maxDD;
-    var pullbackLabelHtml = "";
-    if (wt) {
-      var wtDt = parseEqTime(wt.time);
-      pullbackLabelHtml = " (" + (wt.symbol || "") + (wtDt ? ", " + eqDailyLabel(wtDt) : "") + ")";
-    } else if (maxDDIdx >= 0 && eqLabels[maxDDIdx]) {
-      pullbackLabelHtml = " (" + eqLabels[maxDDIdx] + ")";
-    }
-    var ddPctHtml = "";
-    if (acctBalance > 0 && pullbackVal < 0) {
-      var ddPct = (pullbackVal / acctBalance) * 100;
-      ddPctHtml = '<span style="color:' + COL_ACCENT + ';font-weight:600">' + fmt(ddPct) + '% of balance</span>';
-    }
-    var legendHtml = '<span><span class="dot" style="background:' + COL_RED + '"></span>Biggest pullback: ' + fmtUsd(pullbackVal) +
-      pullbackLabelHtml + '</span>' +
-      ddPctHtml +
-      '<span><span class="dot" style="background:#fff;border:2px solid ' + COL_ACCENT + '"></span>Now: ' + fmtUsd(eqCurrent) + '</span>' +
-      (eqHasSplit && eqEA.length ? '<span><span class="dot" style="background:' + COL_GREEN + '"></span>EA: ' + fmtUsd(eqEA[eqEA.length - 1]) + '</span>' +
-        '<span><span class="dot" style="background:#f5a623"></span>My trades: ' + fmtUsd(eqMe[eqMe.length - 1]) + '</span>' +
-        (eqHasFp ? '<span><span class="dot" style="background:#38bdf8"></span>Midas: ' + fmtUsd(eqFp[eqFp.length - 1]) + '</span>' : '') : '');
-    document.getElementById("eqLegend").innerHTML = eqValues.length ? legendHtml : "";
-
-    // Puntjes-stijl (op verzoek Rob - "combinatie" van kleine stipjes op elk punt EN twee
-    // uitgelichte punten): de meeste punten blijven klein/paars, alleen het dieptepunt (maxDDIdx)
-    // en het laatste/huidige punt springen eruit met een grotere, felle stip.
-    var eqLastIdx = eqValues.length - 1;
-    function eqPointRadius(context) { var i = context.dataIndex; return (i === maxDDIdx || i === eqLastIdx) ? 6 : 2; }
-    function eqPointHoverRadius(context) { var i = context.dataIndex; return (i === maxDDIdx || i === eqLastIdx) ? 8 : 5; }
-    // Gestippelde verticale gidslijn van het dieptepunt naar de x-as, zodat je in Ã©Ã©n oogopslag
-    // ziet WANNEER de grootste terugval was.
-    var eqGuideLinePlugin = {
-      id: "eqGuideLine",
-      afterDatasetsDraw: function(chart) {
-        if (maxDDIdx < 0) return;
-        var meta = chart.getDatasetMeta(0);
-        var pt = meta.data[maxDDIdx];
-        if (!pt) return;
-        var ctx = chart.ctx;
-        var bottom = chart.chartArea.bottom;
-        ctx.save();
-        ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = COL_RED;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(pt.x, pt.y);
-        ctx.lineTo(pt.x, bottom);
-        ctx.stroke();
-        ctx.restore();
-      }
-    };
-
-    if (eqChartInstance) { eqChartInstance.destroy(); }
-    eqChartInstance = new Chart(document.getElementById("equityChart"), {
-      type: "line",
-      data: {
-        labels: eqLabels,
-        datasets: [{
-          data: eqValues,
-          borderColor: COL_ACCENT,
-          backgroundColor: function(context) {
-            var chart = context.chart;
-            var chartArea = chart.chartArea;
-            if (!chartArea) return null;
-            var gradient = chart.ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-            gradient.addColorStop(0, "rgba(124,108,246,0.35)");
-            gradient.addColorStop(1, "rgba(91,141,239,0.0)");
-            return gradient;
-          },
-          fill: true, pointRadius: eqPointRadius, pointHoverRadius: eqPointHoverRadius,
-          pointBackgroundColor: function(context) { return eqPointBg(context.dataIndex, maxDDIdx, eqLastIdx); },
-          pointBorderColor: function(context) { return eqPointBorder(context.dataIndex, maxDDIdx, eqLastIdx); },
-          pointBorderWidth: function(context) { return context.dataIndex === eqLastIdx ? 2 : 1; },
-          tension: 0.15, borderWidth: 2.5
-        }].concat(eqHasSplit ? [
-          { data: eqEA, borderColor: COL_GREEN, backgroundColor: "transparent", fill: false, pointRadius: 0, pointHoverRadius: 4, tension: 0.15, borderWidth: 1.5, label: "EA" },
-          { data: eqMe, borderColor: "#f5a623", backgroundColor: "transparent", fill: false, pointRadius: 0, pointHoverRadius: 4, tension: 0.15, borderWidth: 1.5, borderDash: [5, 4], label: "My trades" }
-        ].concat(eqHasFp ? [
-          { data: eqFp, borderColor: "#38bdf8", backgroundColor: "transparent", fill: false, pointRadius: 0, pointHoverRadius: 4, tension: 0.15, borderWidth: 1.5, borderDash: [2, 3], label: "Midas" }
-        ] : []) : [])
-      },
-      plugins: [eqGuideLinePlugin],
-      options: {
-        plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { title: function(items) { return items.length ? items[0].label : ""; }, label: function(item) { return (item.dataset.label ? item.dataset.label + ": " : "Total: ") + fmtUsd(item.parsed.y); } } }
-        },
-        scales: {
-          x: { ticks: { color: COL_SUB, font: { size: 10 }, autoSkip: true, maxTicksLimit: 6 }, grid: { display: false } },
-          y: { ticks: { color: COL_SUB, callback: function(v) { return (v >= 0 ? "$" : "-$") + Math.abs(v); } }, grid: { color: COL_BORDER } }
-        }
-      }
-    });
-  }
-
-  document.getElementById("eqGran").addEventListener("change", renderEquityChart);
-  Array.prototype.forEach.call(document.querySelectorAll("#eqWindowPills .pillBtn"), function(btn) {
-    btn.addEventListener("click", function() {
-      eqWindowVal = btn.getAttribute("data-w");
-      Array.prototype.forEach.call(document.querySelectorAll("#eqWindowPills .pillBtn"), function(b) { b.classList.remove("active"); });
-      btn.classList.add("active");
-      renderEquityChart();
-    });
-  });
-  renderEquityChart();
-
-  // 2026-09-16 (op verzoek van Rob, dashboard-brainstorm): van staafdiagram naar donut - de
-  // verdeling over sessies is een "welk deel van het geheel"-vraag, daar leent een donut zich
-  // beter voor dan een staafdiagram (dat onafhankelijke waarden suggereert). Kleur staat hier
-  // vast per sessie (niet win/verlies-gebaseerd zoals de oude bar chart deed) - een slice-kleur
-  // die bij elke ververisng kan omslaan (bv. Asia groen->rood als de P/L kantelt) zou verwarrend
-  // zijn; de P/L per sessie staat nog gewoon in de legenda en tooltip.
-  var sessLabels = (d.sessionBreakdown || []).map(function(s) { return s.session; });
-  var sessCounts = (d.sessionBreakdown || []).map(function(s) { return s.count; });
-  var sessPnl = (d.sessionBreakdown || []).map(function(s) { return s.pnl; });
-  var sessTotal = sessCounts.reduce(function(sum, c) { return sum + c; }, 0);
-  var sessColors = [COL_ACCENT, COL_ACCENT2, COL_GREEN, COL_AMBER];
-  var sessCenterTextPlugin = {
-    id: "sessCenterText",
-    afterDraw: function(chart) {
-      if (chart.canvas.id !== "sessionChart") return;
-      var ctx = chart.ctx, area = chart.chartArea;
-      var x = area.left + (area.right - area.left) / 2, y = area.top + (area.bottom - area.top) / 2;
-      ctx.save();
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillStyle = "#e8eaf0"; ctx.font = "700 20px system-ui, sans-serif";
-      ctx.fillText(String(sessTotal), x, y - 8);
-      ctx.fillStyle = COL_SUB; ctx.font = "11px system-ui, sans-serif";
-      ctx.fillText("trades", x, y + 12);
-      ctx.restore();
-    }
-  };
-  new Chart(document.getElementById("sessionChart"), {
-    type: "doughnut",
-    data: { labels: sessLabels, datasets: [{ data: sessCounts, backgroundColor: sessColors, borderColor: "#12141c", borderWidth: 2 }] },
-    plugins: [sessCenterTextPlugin],
-    options: {
-      cutout: "68%",
-      plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: function(item) {
-          var pct = sessTotal > 0 ? fmt((item.parsed / sessTotal) * 100) : "0";
-          return item.label + ": " + item.parsed + " trades (" + pct + "%), P/L " + fmtUsd(sessPnl[item.dataIndex]);
-        } } }
-      }
-    }
-  });
-  document.getElementById("sessionLegend").innerHTML = sessLabels.map(function(label, i) {
-    var pct = sessTotal > 0 ? fmt((sessCounts[i] / sessTotal) * 100) : "0";
-    return '<div class="row"><span class="name"><span class="dot" style="background:' + sessColors[i % sessColors.length] + '"></span><span class="lbl">' + label + '</span></span><span class="muted">' + sessCounts[i] + ' <strong style="color:var(--text)">' + pct + '%</strong></span></div>';
-  }).join("") || '<div class="muted">no closed trades yet</div>';
+function render(d){
+  var ck=d.cockpit||{},bot=ck.bot||'';
+  var upd=d.updated?new Date(d.updated.replace(' ','T')):null,ageMin=upd?Math.round((Date.now()-upd.getTime())/60000):null;
+  var fresh=ageMin==null?'Onbekend':(ageMin<1?'zojuist':ageMin+' min geleden');
+  var stale=ageMin!=null&&ageMin>30&&ck.marketOpen;
+  var bad=(ck.state==='LET OP')||stale;
+  var newsTxt=ck.news?('Nieuws '+esc(ck.news.name)+' '+ck.news.timeNL+' (over '+(ck.news.minutes>=60?Math.floor(ck.news.minutes/60)+'u '+(ck.news.minutes%60)+'m':ck.news.minutes+'m')+')'):'Geen nieuws in zicht';
+  var mk=ck.marketOpen?'Markt open':'Markt dicht';
+  var t=ck.today||{},bal=t.balance,fl=t.floating,tot=t.total||0;
+  var h='';
+  h+='<div class="top"><div class="l"><svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 14h16M3 12 1 3l5 4 4-6 4 6 5-4-2 9z" fill="none" stroke="#EFB94A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand">AURUM</span><span class="mt hideM">'+mk+' · '+newsTxt+'</span></div>';
+  h+='<div class="r"><span class="mt hideM '+(stale?'dn':'')+'">Bijgewerkt '+fresh+'</span><span class="'+(bad?'dn':'up')+'">'+(bad?'&#9888;<span class="stTxt"> Let op</span>':'&#10003;<span class="stTxt"> Alles draait</span>')+'</span><span class="nm gd" id="clk"></span>';
+  h+='<a class="bt no pauseIcon" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'" aria-label="Pauze">'+(ck.state==='PAUZE'?'&#9654;':'&#10074;&#10074;')+'</a>';
+  h+='<div class="tabsTop"><button class="bt sel" data-v="nu">Nu</button><button class="bt" data-v="an">Analyse</button></div></div></div>';
+  h+='<div class="sub '+(stale?'dn':'')+'">Bijgewerkt '+fresh+' · '+mk+' · '+newsTxt+'</div>';
+  // ---- NU ----
+  h+='<section class="view on" id="v-nu"><div class="nu">';
+  var sys=ck.system||[],sysBad=sys.filter(function(s){return!s.ok});
+  h+='<details class="pn a-sys" id="sysBox" '+(sysBad.length?'open':'')+'><summary><div class="rw sumline"><span class="lb" style="margin:0">Systeem</span><span class="'+(sysBad.length?'dn':'up')+'">'+(sysBad.length?sysBad.length+' probleem':'Alles OK')+' &#9662;</span></div><p class="lb hideM">Systeem</p></summary>';
+  sys.forEach(function(s){h+='<div class="rw"><span>'+esc(s.name)+'</span><span class="'+(!s.ok?'dn':(s.warn?'wn':'up'))+'">'+esc(s.text)+'</span></div>'});
+  if(!sys.length)h+='<div class="empty">Geen data</div>';
+  h+='</details>';
+  var rk=ck.risk||{};
+  h+='<div class="pn a-risk"><p class="lb">Risico</p><div class="rw"><span>Marge</span><span class="nm '+(rk.margin!=null&&rk.margin<300?'dn':'up')+'">'+(rk.margin!=null?Math.round(rk.margin)+'%':'—')+'</span></div><div class="rw"><span>Zwevend</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div><div class="rw"><span>Grootste positie</span><span class="nm">'+esc(rk.largest||'—')+'</span></div></div>';
+  var st=ck.state||'BEWAKEN',stCol=st==='LET OP'?'#F09595':(st==='PAUZE'?'#EF9F27':'#B8AD95');
+  h+='<div class="pn a-core" style="display:flex;flex-direction:column;justify-content:space-between"><div class="corebox">';
+  h+='<svg class="core'+((st==='PAUZE'||st==='LET OP')?' stop':'')+'" viewBox="0 0 240 240" width="100%" role="img" aria-label="Aurum-kern"><g class="o3"><circle cx="120" cy="120" r="112" fill="none" stroke="#6E68B8" stroke-width="1.2" stroke-dasharray="3 7"/><circle cx="232" cy="120" r="7" fill="#AFA9EC"/></g><g class="o2"><circle cx="120" cy="120" r="92" fill="none" stroke="#2E8A6E" stroke-width="1.2" stroke-dasharray="46 14"/><circle cx="28" cy="120" r="7" fill="#5DCAA5"/></g><g class="o1"><circle cx="120" cy="120" r="72" fill="none" stroke="#B88A2A" stroke-width="1.5" stroke-dasharray="80 12"/><circle cx="120" cy="48" r="7" fill="#EFB94A"/></g><circle class="ps" cx="120" cy="120" r="54" fill="none" stroke="'+(st==='LET OP'?'#F09595':'#EFB94A')+'" stroke-width=".8"/>';
+  h+='<text x="120" y="99" text-anchor="middle" fill="'+stCol+'" font-family="Rajdhani,Inter" font-size="13" letter-spacing="3">'+esc(st)+'</text><text x="120" y="131" text-anchor="middle" fill="'+(tot<0?'#F09595':'#97C459')+'" font-family="Rajdhani,Inter" font-size="34">'+fmt(tot,1)+'</text><text x="120" y="152" text-anchor="middle" fill="#B8AD95" font-family="Rajdhani,Inter" font-size="14">Vandaag</text></svg>';
+  h+='<div><p class="lb" style="margin-bottom:4px">Vandaag</p>';
+  ['sc','ed','mi'].concat(t.my?['my']:[]).forEach(function(k){h+='<div class="rw"><span><span class="dot" style="background:'+C[k]+'"></span>'+CATN[k]+'</span><span class="nm '+cls(t[k])+'">'+fmt(t[k],1)+'</span></div>'});
+  h+='<div class="rw" style="border-top:.5px solid var(--bd2);margin-top:6px;padding-top:8px"><span class="mt">Balans</span><span class="nm">'+fmt(bal)+'</span></div><div class="rw"><span class="mt">Zwevend</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div></div></div>';
+  var g=t.goal||1,gp=Math.max(0,Math.min(100,tot/g*100));
+  h+='<div style="margin-top:8px"><div class="rw"><span class="mt">Doel per dag'+(ck.stateWhy?' · <span class="dn">'+esc(ck.stateWhy)+'</span>':'')+'</span><span class="nm">'+fmt(tot)+' <span class="mt">/ '+fmt(g)+'</span></span></div><div class="bar"><div style="width:'+gp+'%"></div></div></div></div>';
+  var w=ck.waits||[];
+  h+='<div class="pn waits a-wait" style="'+(w.length?'border-color:#8A6E30':'')+'"><div class="rw"><p class="lb" style="margin:0">Wacht op jou</p><span class="nm '+(w.length?'wn':'mt')+'">'+w.length+'</span></div>';
+  if(!w.length)h+='<div class="empty">Niets, alles is bij.</div>';
+  w.forEach(function(it,i){h+='<div class="it"'+(i>=3?' data-more="1" style="display:none"':'')+'><div class="t">'+esc(it.title)+'</div><div class="s">'+esc(it.sub)+(it.impact?' · '+esc(it.impact):'')+'</div>';
+    if(it.kind==='P')h+='<div style="display:flex;gap:6px"><a class="bt ok" href="'+tg(bot,'approve_'+it.id)+'">Approve</a><a class="bt" href="'+tg(bot,'reject_'+it.id)+'">Reject</a><a class="bt" href="'+tg(bot,'info_'+it.id)+'" aria-label="Uitleg">i</a></div>';
+    else h+='<a class="bt" href="'+tg(bot,'audit_'+it.id)+'">Bekijk</a>';
+    h+='</div>'});
+  if(w.length>3)h+='<button class="bt" id="more" style="margin-top:8px">Toon alle ('+w.length+')</button>';
+  h+='</div>';
+  var au=ck.audit;
+  h+='<div class="pn a-audit"><p class="lb">Audit</p>'+(au?'<div class="rw"><span>Open punten</span><span>'+(au.crit?'<span class="dn">'+au.crit+' kritiek</span> · ':'')+'<span class="wn">'+au.high+' hoog</span> · '+au.other+' overig</span></div><div class="rw"><span>Laatste run</span><span>'+esc(au.lastRun)+'</span></div>':'<div class="empty">Geen data</div>')+'</div>';
+  h+='<div class="pn a-res"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">Resultaat</p><div class="seg" data-g="nu"><button class="bt sel" data-r="all">Sinds 19-08</button><button class="bt" data-r="filt">Sinds 06-11</button><button class="bt" data-r="30">30D</button></div></div><div id="nuChart" style="margin-top:8px"></div></div>';
+  var ps=ck.positions||[];
+  h+='<div class="pn a-pos"><div class="rw"><p class="lb" style="margin:0">Open posities</p><span class="mt">'+ps.length+'</span></div>';
+  if(!ps.length)h+='<div class="empty">Geen open posities</div>';
+  ps.forEach(function(p){h+='<div class="rw"><span><span class="dot" style="background:'+(C[p.cat]||C.sc)+'"></span>'+esc(p.label)+'</span><span class="'+cls(p.pl)+'">'+fmt(p.pl,1)+'</span></div>'});
+  h+='</div>';
+  var ag=ck.agent;
+  h+='<div class="pn a-agent" style="display:flex;gap:10px;align-items:flex-start"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="9" cy="9" r="7" fill="none" stroke="#EFB94A" stroke-width="1.3"/><circle cx="9" cy="9" r="2.5" fill="#EFB94A"/></svg><div style="min-width:0">'+(ag?'<span class="mt">Agent · '+esc(ag.time)+' —</span> '+esc(ag.text):'<span class="mt">Nog geen bericht van de agent.</span>')+'</div></div>';
+  h+='<div class="pn ask a-ask"><a class="in" href="'+tg(bot,'')+'">Vraag de agent iets</a><a class="bt" href="'+tg(bot,'')+'">Open chat</a><a class="bt no pz" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'">'+(ck.state==='PAUZE'?'&#9654; Hervat':'&#10074;&#10074; Pauze')+'</a></div>';
+  h+='</div></section>';
+  // ---- ANALYSE ----
+  var cv=(d.curve||[]).map(function(x){return{d:x.d,tot:x.tot}});
+  var last=cv.length?cv[cv.length-1].tot:null,pk=-1e9,mdd=0;cv.forEach(function(x){pk=Math.max(pk,x.tot);mdd=Math.min(mdd,x.tot-pk)});
+  var k=d.kpis||{};
+  h+='<section class="view" id="v-an"><div class="kpi">';
+  [['Netto all-time','<span class="'+cls(last)+'">'+fmt(last,1)+'</span>','Handel sinds 19-08'],['Account nu',fmt(bal),'Zwevend '+fmt(fl,1)],['Winkans',(k.winRate!=null?String(k.winRate).replace('.',',')+'%':'—'),(k.wins||0)+' W / '+(k.losses||0)+' V'],['Profit factor',(k.profitFactor!=null?String(k.profitFactor).replace('.',','):'—'),'Gem. winst '+fmt(k.avgWin)+' / verlies '+fmt(k.avgLoss)],['Max drawdown','<span class="dn">'+fmt(mdd)+'</span>','Op de curve sinds 19-08']].forEach(function(q){h+='<div class="pn"><p class="lb">'+q[0]+'</p><div class="nm big">'+q[1]+'</div><div class="cap">'+q[2]+'</div></div>'});
+  h+='</div><div class="pn" style="margin-top:10px"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">Equity-curve</p><div class="seg" data-g="an"><button class="bt sel" data-r="all">Sinds 19-08</button><button class="bt" data-r="filt">Sinds 06-11</button><button class="bt" data-r="30">30D</button><button class="bt" data-r="7">7D</button></div></div><div id="anChart" style="margin-top:8px"></div><div class="legend" id="legend"></div><div class="cap" style="margin-top:8px">Totaal per dag uit de balans in de MT4-logs (stortingen, opnames en credit eruit). Lijnen per onderdeel vanaf 02-11 (accounthistorie).</div></div>';
+  h+='<div class="an2"><div class="pn"><p class="lb">Per symbool (laatste 14 dagen actief)</p><table><thead><tr><th>Symbool</th><th>Trades</th><th>Winkans</th><th>P/L</th><th>Live DD</th><th>Ergste DD</th></tr></thead><tbody>';
+  (d.symbolBreakdown||[]).slice().sort(function(a,b){return b.pnl-a.pnl}).forEach(function(s){h+='<tr><td>'+esc(s.symbol)+'</td><td>'+s.count+'</td><td>'+String(s.winRate).replace('.',',')+'%</td><td class="'+cls(s.pnl)+'">'+fmt(s.pnl,1)+'</td><td class="'+(s.liveDDPercent>2?'dn':'')+'">'+(s.hasOpenPosition?String(s.liveDDPercent).replace('.',',')+'%':'—')+'</td><td class="dn">'+fmt(s.worstDD)+'</td></tr>'});
+  h+='</tbody></table></div><div class="pn"><p class="lb">P/L per symbool</p><div id="symBars"></div></div><div class="pn"><p class="lb">Dag-P/L · laatste 5 dagen</p><div id="dayBars"></div></div><div class="pn"><p class="lb">Per sessie</p><div id="sesBars"></div></div><div class="pn"><p class="lb">Hoe gesloten</p><div id="reaBars"></div></div><div class="pn"><p class="lb">Recente sluitingen</p><div id="recent"></div></div></div></section>';
+  document.getElementById('app').innerHTML=h;
+  document.body.insertAdjacentHTML('beforeend','<div class="tabsBot"><button class="bt sel" data-v="nu">Nu</button><button class="bt" data-v="an">Analyse</button></div>');
+  // ---- grafieken + lijsten ----
+  var parts=(d.curveParts||[]);
+  var SER={tot:cv.map(function(x){return{d:x.d,v:x.tot}}),au:parts.map(function(x){return{d:x.d,v:x.sc+x.ed}}),mi:parts.map(function(x){return{d:x.d,v:x.mi}}),my:parts.map(function(x){return{d:x.d,v:x.my}})};
+  var LN={tot:'Totaal',au:'Aurum (scalper + edge)',mi:'Midas',my:'Mijn trades'},on={tot:1,au:0,mi:0,my:0},rNu='all',rAn='all';
+  function cut(arr,r){if(!arr.length||r==='all')return arr;var lim=r==='filt'?'2026-11-06':(function(){var e=new Date(cv.length?cv[cv.length-1].d:Date.now());e.setDate(e.getDate()-(+r));return e.toISOString().slice(0,10)})();var a=arr.filter(function(x){return x.d>=lim});if(!a.length)return a;var b=a[0].v;var prev=arr.filter(function(x){return x.d<lim});var base=prev.length?prev[prev.length-1].v:0;return a.map(function(x){return{d:x.d,v:x.v-base}})}
+  function chart(el,keys,r){var W=600,H=170,ser={},all=[];keys.forEach(function(k){ser[k]=cut(SER[k],r);all=all.concat(ser[k])});if(!all.length){el.innerHTML='<div class="empty">Geen data</div>';return}
+    var mn=0,mx=0;all.forEach(function(p){mn=Math.min(mn,p.v);mx=Math.max(mx,p.v)});var pad=(mx-mn)*.08||1;var lo=mn-pad,hi=mx+pad;
+    var t0=Math.min.apply(null,all.map(function(p){return Date.parse(p.d)})),t1=Math.max.apply(null,all.map(function(p){return Date.parse(p.d)}));if(t1===t0)t1=t0+86400000;
+    var X=function(p){return(Date.parse(p.d)-t0)/(t1-t0)*W},Y=function(v){return H*(1-(v-lo)/(hi-lo))};
+    var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" preserveAspectRatio="none" style="display:block"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#4A4030" vector-effect="non-scaling-stroke"/>';
+    keys.forEach(function(k){if(!ser[k].length)return;s+='<polyline fill="none" stroke="'+C[k]+'" stroke-width="'+(k==='tot'?2:1.4)+'" '+(k==='my'?'stroke-dasharray="4 3"':'')+' vector-effect="non-scaling-stroke" points="'+ser[k].map(function(p){return X(p)+','+Y(p.v)}).join(' ')+'"/>'});
+    s+='</svg>';var L=[[mx,Y(mx)],[mn,Y(mn)]];if(Y(0)-Y(mx)>16&&Y(mn)-Y(0)>16)L.push([0,Y(0)]);
+    var ya=L.map(function(l){return'<span style="position:absolute;right:0;top:'+Math.max(0,Math.min(H-14,l[1]-7))+'px">'+(l[0]===0?'$0':fmt(l[0],1))+'</span>'}).join('');
+    var m=ser[keys[0]],lp=m[m.length-1];
+    el.innerHTML='<div class="ch"><div class="ya" style="height:'+H+'px">'+ya+'</div><div>'+s+'</div><div class="xa"><span>'+fd(new Date(t0).toISOString().slice(0,10))+'</span><span>'+fd(lp.d)+' · <span class="'+cls(lp.v)+'">'+fmt(lp.v,1)+'</span></span></div></div>'}
+  function legend(){document.getElementById('legend').innerHTML=Object.keys(LN).map(function(k){var a=SER[k];var lv=a.length?a[a.length-1].v:null;return'<span class="lg '+(on[k]?'on':'')+'" data-k="'+k+'"><span class="dot" style="background:'+C[k]+';margin:0"></span>'+LN[k]+' '+fmt(lv,1)+'</span>'}).join('')}
+  function draw(){chart(document.getElementById('nuChart'),['tot'],rNu);chart(document.getElementById('anChart'),Object.keys(on).filter(function(k){return on[k]}),rAn);legend()}
+  draw();
+  function bars(id,rows,single){var el=document.getElementById(id);if(!rows.length){el.innerHTML='<div class="empty">Geen data</div>';return}var m=Math.max.apply(null,rows.map(function(r){return Math.abs(r[1])}))||1;el.innerHTML=rows.map(function(r){return'<div class="hbar"><span class="lab">'+esc(r[0])+'</span><span class="trk"><span style="position:absolute;left:0;top:0;height:8px;border-radius:4px;width:'+(Math.abs(r[1])/m*100)+'%;background:'+(single||(r[1]<0?C.dn:C.up))+'"></span></span><span class="val '+(single?'':cls(r[1]))+'">'+(r[2]||fmt(r[1],1))+'</span></div>'}).join('')}
+  bars('symBars',(d.symbolBreakdown||[]).slice().sort(function(a,b){return b.pnl-a.pnl}).map(function(s){return[s.symbol,s.pnl]}));
+  var DN=['Zo','Ma','Di','Wo','Do','Vr','Za'];
+  bars('dayBars',(d.dailyPnl||[]).slice(-5).map(function(x){var dt=new Date(x.date.replace(/\./g,'-'));return[DN[dt.getDay()]+' '+dt.getDate(),x.pnl]}));
+  bars('sesBars',(d.sessionBreakdown||[]).map(function(s){return[s.session,s.count,s.count+' · '+fmt(s.pnl,1)]}),'#B88A2A');
+  var RL={'trailing-stop':'Trailing','hard-stop-loss':'Noodstop','cross-credit':'Afbouw','weekend-close':'Weekend','news-filter':'Nieuws','max-rescue-stop-loss':'Max rescue','manual':'Handmatig','unrecorded':'Onbekend'};
+  bars('reaBars',(d.reasonBreakdown||[]).slice().sort(function(a,b){return b.count-a.count}).slice(0,6).map(function(r){return[RL[r.reason]||r.reason,r.count,String(r.count)]}),'#B88A2A');
+  document.getElementById('recent').innerHTML=(d.recentClosed||[]).slice(0,6).map(function(x){var rs=String(x.reason||'').toLowerCase(),cat=/fastpass|midas/.test(rs)?'mi':(/edge/.test(rs)?'ed':(/manual|handmatig/.test(rs)?'my':'sc'));return'<div class="rw"><span><span class="dot" style="background:'+C[cat]+'"></span>'+esc(String(x.time||'').slice(5,16))+' '+esc(String(x.symbol||'').replace(/(-ECNc|\.c)$/,''))+' · '+esc(RL[x.reason]||x.reason||'')+'</span><span class="'+cls(x.pnl)+'">'+fmt(x.pnl,1)+'</span></div>'}).join('')||'<div class="empty">Geen data</div>';
+  // ---- interactie ----
+  document.querySelectorAll('[data-v]').forEach(function(b){b.addEventListener('click',function(){var v=b.dataset.v;document.querySelectorAll('[data-v]').forEach(function(x){x.classList.toggle('sel',x.dataset.v===v)});document.getElementById('v-nu').classList.toggle('on',v==='nu');document.getElementById('v-an').classList.toggle('on',v==='an');window.scrollTo(0,0)})});
+  document.querySelectorAll('.seg').forEach(function(s){s.addEventListener('click',function(e){var b=e.target.closest('.bt');if(!b)return;s.querySelectorAll('.bt').forEach(function(x){x.classList.toggle('sel',x===b)});if(s.dataset.g==='nu')rNu=b.dataset.r;else rAn=b.dataset.r;draw()})});
+  document.getElementById('legend').addEventListener('click',function(e){var l=e.target.closest('.lg');if(!l)return;var q=l.dataset.k;on[q]=on[q]?0:1;if(!Object.keys(on).some(function(z){return on[z]}))on.tot=1;draw()});
+  var more=document.getElementById('more');if(more)more.addEventListener('click',function(){document.querySelectorAll('[data-more]').forEach(function(x){x.style.display=''});more.remove()});
+  function sysMode(){var b=document.getElementById('sysBox');if(!b)return;var m=window.matchMedia('(max-width:900px)').matches;if(!sysBad.length)b.open=!m}
+  sysMode();window.addEventListener('resize',sysMode);
+  function clock(){var e=document.getElementById('clk');if(e){var n=new Date();e.textContent=('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2)}}
+  clock();setInterval(clock,20000);
+  if(!bot)document.querySelectorAll('a[href="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();alert('Botnaam nog onbekend - wacht op de volgende update.')})});
 }
 </script>
 </body>
