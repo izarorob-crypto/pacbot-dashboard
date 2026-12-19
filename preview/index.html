@@ -26,6 +26,9 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,s
 .bt{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 14px;border-radius:7px;border:.5px solid #6A5830;color:var(--tx);font-size:12.5px;line-height:1;cursor:pointer;background:transparent;white-space:nowrap;font-family:Inter,sans-serif;text-decoration:none}
 .bt.ok{border-color:#3B6D11;color:var(--up)}.bt.no{border-color:#A32D2D;color:var(--dn)}.bt.sel{background:#2A2418;border-color:var(--gd);color:var(--gd)}
 .seg{display:inline-flex;gap:4px;flex-wrap:wrap}.seg .bt{height:26px;padding:0 10px;font-size:12px}
+.lang{display:inline-flex;border:.5px solid #6A5830;border-radius:7px;overflow:hidden;flex:none}
+.lang button{height:26px;min-width:30px;padding:0 7px;border:0;background:transparent;color:var(--mt);font-family:Rajdhani,Inter,sans-serif;font-size:13px;letter-spacing:.06em;cursor:pointer}
+.lang button.sel{background:#2A2418;color:var(--gd)}
 .nu{display:grid;gap:10px;grid-template-columns:minmax(0,.95fr) minmax(0,1.5fr) minmax(0,1.05fr);grid-template-areas:"sys core wait" "risk core audit" "res res pos" "agent agent agent" "ask ask ask"}
 .a-sys{grid-area:sys}.a-risk{grid-area:risk}.a-core{grid-area:core}.a-wait{grid-area:wait}.a-audit{grid-area:audit}.a-res{grid-area:res}.a-pos{grid-area:pos}.a-agent{grid-area:agent}.a-ask{grid-area:ask}
 .waits .it{padding:8px 0 10px;border-bottom:.5px solid var(--bd2)}.waits .it:last-child{border-bottom:0}
@@ -75,144 +78,169 @@ td{padding:7px 6px;text-align:right;border-bottom:.5px solid var(--bd2);white-sp
   .top{gap:6px}.top .l,.top .r{gap:8px;min-width:0}.brand{font-size:17px;letter-spacing:.14em}
   .top .r .up,.top .r .dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 }
-@media (max-width:380px){.top .r .stTxt{display:none}}
+@media (max-width:420px){.top .r .stTxt{display:none}}
+@media (max-width:350px){#clk{display:none}}
 html,body{max-width:100%;overflow-x:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 </style>
 </head>
 <body>
-<div class="wrap" id="app"><div class="msg" id="msg">Dashboard laden...</div></div>
+<div class="wrap" id="app"><div class="msg" id="msg">Dashboard...</div></div>
 
 <script>
-var DASH_KEY = "aurumDashPass";
+var DASH_KEY = "aurumDashPass", LANG_KEY = "aurumLang";
+// ---- taal (NL/EN), keuze onthouden per browser ----
+var LANG='nl';try{LANG=localStorage.getItem(LANG_KEY)==='en'?'en':'nl'}catch(x){}
+function L(nl,en){return LANG==='en'?en:nl}
+document.documentElement.lang=LANG;
+// vaste teksten die de VPS in het Nederlands meestuurt -> Engels
+var TRMAP=[[/MT5 beslislaag/g,'MT5 decision layer'],[/Midas bron/g,'Midas source'],[/^Weekend uit$/,'Weekend off'],[/^Markt dicht$/,'Market closed'],[/^Geladen$/,'Loaded'],[/^Actief$/,'Active'],[/Stil sinds (\d+) min/g,'Silent for $1 min'],[/^Nog niets$/,'Nothing yet'],[/\bGoud\b/g,'Gold'],[/\bZilver\b/g,'Silver'],[/\bOlie\b/g,'Oil'],[/Forex afbouw/g,'Forex unwind'],[/Handmatige pauze aan/g,'Manual pause on'],[/Data (\d+) min oud/g,'Data $1 min old'],[/Nieuwspauze actief/g,'News pause active'],[/\bKritiek\b/g,'Critical'],[/\bHoog\b/g,'High'],[/\bMiddel\b/g,'Medium'],[/\bLaag\b/g,'Low']];
+function tr(s){s=String(s==null?'':s);if(LANG!=='en')return s;TRMAP.forEach(function(m){s=s.replace(m[0],m[1])});return s}
+var STN={PAUZE:'PAUSED','LET OP':'ATTENTION',NIEUWS:'NEWS',HANDELEN:'TRADING',BEWAKEN:'WATCHING'};
+function langBtn(){return'<span class="lang" role="group" aria-label="Language"><button data-lang="nl" class="'+(LANG==='nl'?'sel':'')+'">NL</button><button data-lang="en" class="'+(LANG==='en'?'sel':'')+'">EN</button></span>'}
+
 function b64ToBytes(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 function decryptDash(e,pass){var te=new TextEncoder();return crypto.subtle.importKey("raw",te.encode(pass),"PBKDF2",false,["deriveKey"]).then(function(km){return crypto.subtle.deriveKey({name:"PBKDF2",salt:b64ToBytes(e.salt),iterations:e.iter,hash:"SHA-256"},km,{name:"AES-CBC",length:256},false,["decrypt"])}).then(function(k){return crypto.subtle.decrypt({name:"AES-CBC",iv:b64ToBytes(e.iv)},k,b64ToBytes(e.ct))}).then(function(buf){return JSON.parse(new TextDecoder().decode(buf))})}
 function fail(t){document.getElementById('app').innerHTML='<div class="msg">'+esc(t)+'</div>'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function askAndDecrypt(e,label){
+function askAndDecrypt(e,bad){
   // eigen invulveld i.p.v. window.prompt (werkt ook waar pop-ups geblokkeerd zijn)
-  document.getElementById('app').innerHTML='<div class="msg"><div class="brand" style="color:#EFB94A;margin-bottom:14px">AURUM</div><form id="pw"><div style="margin-bottom:10px">'+esc(label)+'</div><input id="pwi" type="password" autocomplete="current-password" style="width:100%;height:40px;border-radius:8px;border:.5px solid #6A5830;background:#181818;color:#ECE7DC;padding:0 12px;font-size:15px"><button class="bt" style="margin-top:10px;width:100%;height:40px" type="submit">Openen</button></form></div>';
+  var label=bad?L('Verkeerd wachtwoord, probeer opnieuw (hoofdlettergevoelig):','Wrong password, try again (case-sensitive):'):L('Dashboard-wachtwoord:','Dashboard password:');
+  document.getElementById('app').innerHTML='<div class="msg"><div style="display:flex;justify-content:flex-end">'+langBtn()+'</div><div class="brand" style="color:#EFB94A;margin-bottom:14px">AURUM</div><form id="pw"><div style="margin-bottom:10px">'+esc(label)+'</div><input id="pwi" type="password" autocomplete="current-password" style="width:100%;height:40px;border-radius:8px;border:.5px solid #6A5830;background:#181818;color:#ECE7DC;padding:0 12px;font-size:15px"><button class="bt" style="margin-top:10px;width:100%;height:40px" type="submit">'+L('Openen','Open')+'</button></form></div>';
+  bindLang(function(){askAndDecrypt(e,bad)});
   document.getElementById('pw').addEventListener('submit',function(ev){ev.preventDefault();var p=(document.getElementById('pwi').value||'').trim();if(!p)return;
-    decryptDash(e,p).then(function(d){try{localStorage.setItem(DASH_KEY,p)}catch(x){}go(d)},function(){askAndDecrypt(e,"Verkeerd wachtwoord, probeer opnieuw (hoofdlettergevoelig):")})});
+    decryptDash(e,p).then(function(d){try{localStorage.setItem(DASH_KEY,p)}catch(x){}go(d)},function(){askAndDecrypt(e,true)})});
 }
+function bindLang(redo){document.querySelectorAll('[data-lang]').forEach(function(b){b.addEventListener('click',function(){var n=b.dataset.lang;if(n===LANG)return;LANG=n;document.documentElement.lang=LANG;try{localStorage.setItem(LANG_KEY,LANG)}catch(x){}redo()})})}
 var DATA_URL=(location.pathname.indexOf('/preview/')>=0?'../':'')+'data.json?t='+Date.now();
 fetch(DATA_URL).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(d){
-  if(d&&d.nokey){fail("Dashboard op slot: nog geen wachtwoord op de VPS.");return}
+  if(d&&d.nokey){fail(L("Dashboard op slot: nog geen wachtwoord op de VPS.","Dashboard locked: no password on the VPS yet."));return}
   if(d&&d.ct){var saved=null;try{saved=localStorage.getItem(DASH_KEY)}catch(x){}
-    if(saved){decryptDash(d,saved).then(go,function(){try{localStorage.removeItem(DASH_KEY)}catch(x){}askAndDecrypt(d,"Dashboard-wachtwoord:")})}else askAndDecrypt(d,"Dashboard-wachtwoord:");return}
-  go(d)}).catch(function(){fail("Kon data.json niet laden. Probeer het over een paar minuten opnieuw.")});
+    if(saved){decryptDash(d,saved).then(go,function(){try{localStorage.removeItem(DASH_KEY)}catch(x){}askAndDecrypt(d,false)})}else askAndDecrypt(d,false);return}
+  go(d)}).catch(function(){fail(L("Kon data.json niet laden. Probeer het over een paar minuten opnieuw.","Could not load data.json. Try again in a few minutes."))});
 
 var C={tot:'#EFB94A',sc:'#EFB94A',ed:'#5DCAA5',mi:'#AFA9EC',my:'#F0997B',au:'#C8A25A',up:'#97C459',dn:'#F09595',mt:'#9C9584'};
-var CATN={sc:'Scalper',ed:'Edge',mi:'Midas',my:'Handmatig'};
-function fmt(v,sign){if(v==null||isNaN(v))return'—';var n=Math.abs(v).toFixed(2).replace('.',',');return(v<0?'−':(sign&&v>0?'+':''))+'$'+n}
+function fmt(v,sign){if(v==null||isNaN(v))return'—';var n=Math.abs(v).toFixed(2);if(LANG==='nl')n=n.replace('.',',');return(v<0?'−':(sign&&v>0?'+':''))+'$'+n}
+function dec(v){var s=String(v);return LANG==='nl'?s.replace('.',','):s}
 function cls(v){return v<0?'dn':(v>0?'up':'')}
 function fd(s){var p=s.split('-');return (+p[2])+'-'+(+p[1])}
 function tg(bot,payload){return bot?('https://t.me/'+bot+(payload?('?start='+payload):'')):'#'}
 
+// UI-toestand blijft bewaard bij wisselen van taal
+var D=null,VIEW='nu',ON={tot:1,au:0,mi:0,my:0},RNU='all',RAN='all',clkTimer=null,rsBound=false;
 function go(d){
-  try{render(d)}catch(x){fail('Fout bij tekenen: '+x.message)}
+  D=d;
+  try{render(d)}catch(x){fail(L('Fout bij tekenen: ','Render error: ')+x.message)}
 }
 function render(d){
   var ck=d.cockpit||{},bot=ck.bot||'';
+  var CATN={sc:'Scalper',ed:'Edge',mi:'Midas',my:L('Handmatig','Manual')};
   var upd=d.updated?new Date(d.updated.replace(' ','T')):null,ageMin=upd?Math.round((Date.now()-upd.getTime())/60000):null;
-  var fresh=ageMin==null?'Onbekend':(ageMin<1?'zojuist':ageMin+' min geleden');
+  var fresh=ageMin==null?L('Onbekend','Unknown'):(ageMin<1?L('zojuist','just now'):ageMin+L(' min geleden',' min ago'));
   var stale=ageMin!=null&&ageMin>30&&ck.marketOpen;
   var bad=(ck.state==='LET OP')||stale;
-  var newsTxt=ck.news?('Nieuws '+esc(ck.news.name)+' '+ck.news.timeNL+' (over '+(ck.news.minutes>=60?Math.floor(ck.news.minutes/60)+'u '+(ck.news.minutes%60)+'m':ck.news.minutes+'m')+')'):'Geen nieuws in zicht';
-  var mk=ck.marketOpen?'Markt open':'Markt dicht';
+  var newsTxt=ck.news?(L('Nieuws ','News ')+esc(ck.news.name)+' '+ck.news.timeNL+' ('+L('over ','in ')+(ck.news.minutes>=60?Math.floor(ck.news.minutes/60)+L('u ','h ')+(ck.news.minutes%60)+'m':ck.news.minutes+'m')+')'):L('Geen nieuws in zicht','No news in sight');
+  var mk=ck.marketOpen?L('Markt open','Market open'):L('Markt dicht','Market closed');
   var t=ck.today||{},bal=t.balance,fl=t.floating,tot=t.total||0;
   var h='';
   h+='<div class="top"><div class="l"><svg width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><path d="M2 14h16M3 12 1 3l5 4 4-6 4 6 5-4-2 9z" fill="none" stroke="#EFB94A" stroke-width="1.4" stroke-linejoin="round"/></svg><span class="brand">AURUM</span><span class="mt hideM">'+mk+' · '+newsTxt+'</span></div>';
-  h+='<div class="r"><span class="mt hideM '+(stale?'dn':'')+'">Bijgewerkt '+fresh+'</span><span class="'+(bad?'dn':'up')+'">'+(bad?'&#9888;<span class="stTxt"> Let op</span>':'&#10003;<span class="stTxt"> Alles draait</span>')+'</span><span class="nm gd" id="clk"></span>';
-  h+='<a class="bt no pauseIcon" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'" aria-label="Pauze">'+(ck.state==='PAUZE'?'&#9654;':'&#10074;&#10074;')+'</a>';
-  h+='<div class="tabsTop"><button class="bt sel" data-v="nu">Nu</button><button class="bt" data-v="an">Analyse</button></div></div></div>';
-  h+='<div class="sub '+(stale?'dn':'')+'">Bijgewerkt '+fresh+' · '+mk+' · '+newsTxt+'</div>';
+  h+='<div class="r"><span class="mt hideM '+(stale?'dn':'')+'">'+L('Bijgewerkt ','Updated ')+fresh+'</span><span class="'+(bad?'dn':'up')+'">'+(bad?'&#9888;<span class="stTxt"> '+L('Let op','Attention')+'</span>':'&#10003;<span class="stTxt"> '+L('Alles draait','All running')+'</span>')+'</span><span class="nm gd" id="clk"></span>';
+  h+='<a class="bt no pauseIcon" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'" aria-label="'+L('Pauze','Pause')+'">'+(ck.state==='PAUZE'?'&#9654;':'&#10074;&#10074;')+'</a>';
+  h+='<div class="tabsTop"><button class="bt'+(VIEW==='nu'?' sel':'')+'" data-v="nu">'+L('Nu','Now')+'</button><button class="bt'+(VIEW==='an'?' sel':'')+'" data-v="an">'+L('Analyse','Analysis')+'</button></div>'+langBtn()+'</div></div>';
+  h+='<div class="sub '+(stale?'dn':'')+'">'+L('Bijgewerkt ','Updated ')+fresh+' · '+mk+' · '+newsTxt+'</div>';
   // ---- NU ----
-  h+='<section class="view on" id="v-nu"><div class="nu">';
+  h+='<section class="view'+(VIEW==='nu'?' on':'')+'" id="v-nu"><div class="nu">';
   var sys=ck.system||[],sysBad=sys.filter(function(s){return!s.ok});
-  h+='<details class="pn a-sys" id="sysBox" '+(sysBad.length?'open':'')+'><summary><div class="rw sumline"><span class="lb" style="margin:0">Systeem</span><span class="'+(sysBad.length?'dn':'up')+'">'+(sysBad.length?sysBad.length+' probleem':'Alles OK')+' &#9662;</span></div><p class="lb hideM">Systeem</p></summary>';
-  sys.forEach(function(s){h+='<div class="rw"><span>'+esc(s.name)+'</span><span class="'+(!s.ok?'dn':(s.warn?'wn':'up'))+'">'+esc(s.text)+'</span></div>'});
-  if(!sys.length)h+='<div class="empty">Geen data</div>';
+  h+='<details class="pn a-sys" id="sysBox" '+(sysBad.length?'open':'')+'><summary><div class="rw sumline"><span class="lb" style="margin:0">'+L('Systeem','System')+'</span><span class="'+(sysBad.length?'dn':'up')+'">'+(sysBad.length?sysBad.length+L(' probleem',' problem'):L('Alles OK','All OK'))+' &#9662;</span></div><p class="lb hideM">'+L('Systeem','System')+'</p></summary>';
+  sys.forEach(function(s){h+='<div class="rw"><span>'+esc(tr(s.name))+'</span><span class="'+(!s.ok?'dn':(s.warn?'wn':'up'))+'">'+esc(tr(s.text))+'</span></div>'});
+  if(!sys.length)h+='<div class="empty">'+L('Geen data','No data')+'</div>';
   h+='</details>';
   var rk=ck.risk||{};
-  h+='<div class="pn a-risk"><p class="lb">Risico</p><div class="rw"><span>Marge</span><span class="nm '+(rk.margin!=null&&rk.margin<300?'dn':'up')+'">'+(rk.margin!=null?Math.round(rk.margin)+'%':'—')+'</span></div><div class="rw"><span>Zwevend</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div><div class="rw"><span>Grootste positie</span><span class="nm">'+esc(rk.largest||'—')+'</span></div></div>';
+  h+='<div class="pn a-risk"><p class="lb">'+L('Risico','Risk')+'</p><div class="rw"><span>'+L('Marge','Margin')+'</span><span class="nm '+(rk.margin!=null&&rk.margin<300?'dn':'up')+'">'+(rk.margin!=null?Math.round(rk.margin)+'%':'—')+'</span></div><div class="rw"><span>'+L('Zwevend','Floating')+'</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div><div class="rw"><span>'+L('Grootste positie','Largest position')+'</span><span class="nm">'+esc(tr(rk.largest)||'—')+'</span></div></div>';
   var st=ck.state||'BEWAKEN',stCol=st==='LET OP'?'#F09595':(st==='PAUZE'?'#EF9F27':'#B8AD95');
   h+='<div class="pn a-core" style="display:flex;flex-direction:column;justify-content:space-between"><div class="corebox">';
-  h+='<svg class="core'+((st==='PAUZE'||st==='LET OP')?' stop':'')+'" viewBox="0 0 240 240" width="100%" role="img" aria-label="Aurum-kern"><g class="o3"><circle cx="120" cy="120" r="112" fill="none" stroke="#6E68B8" stroke-width="1.2" stroke-dasharray="3 7"/><circle cx="232" cy="120" r="7" fill="#AFA9EC"/></g><g class="o2"><circle cx="120" cy="120" r="92" fill="none" stroke="#2E8A6E" stroke-width="1.2" stroke-dasharray="46 14"/><circle cx="28" cy="120" r="7" fill="#5DCAA5"/></g><g class="o1"><circle cx="120" cy="120" r="72" fill="none" stroke="#B88A2A" stroke-width="1.5" stroke-dasharray="80 12"/><circle cx="120" cy="48" r="7" fill="#EFB94A"/></g><circle class="ps" cx="120" cy="120" r="54" fill="none" stroke="'+(st==='LET OP'?'#F09595':'#EFB94A')+'" stroke-width=".8"/>';
-  h+='<text x="120" y="99" text-anchor="middle" fill="'+stCol+'" font-family="Rajdhani,Inter" font-size="13" letter-spacing="3">'+esc(st)+'</text><text x="120" y="131" text-anchor="middle" fill="'+(tot<0?'#F09595':'#97C459')+'" font-family="Rajdhani,Inter" font-size="34">'+fmt(tot,1)+'</text><text x="120" y="152" text-anchor="middle" fill="#B8AD95" font-family="Rajdhani,Inter" font-size="14">Vandaag</text></svg>';
-  h+='<div><p class="lb" style="margin-bottom:4px">Vandaag</p>';
+  h+='<svg class="core'+((st==='PAUZE'||st==='LET OP')?' stop':'')+'" viewBox="0 0 240 240" width="100%" role="img" aria-label="Aurum core"><g class="o3"><circle cx="120" cy="120" r="112" fill="none" stroke="#6E68B8" stroke-width="1.2" stroke-dasharray="3 7"/><circle cx="232" cy="120" r="7" fill="#AFA9EC"/></g><g class="o2"><circle cx="120" cy="120" r="92" fill="none" stroke="#2E8A6E" stroke-width="1.2" stroke-dasharray="46 14"/><circle cx="28" cy="120" r="7" fill="#5DCAA5"/></g><g class="o1"><circle cx="120" cy="120" r="72" fill="none" stroke="#B88A2A" stroke-width="1.5" stroke-dasharray="80 12"/><circle cx="120" cy="48" r="7" fill="#EFB94A"/></g><circle class="ps" cx="120" cy="120" r="54" fill="none" stroke="'+(st==='LET OP'?'#F09595':'#EFB94A')+'" stroke-width=".8"/>';
+  h+='<text x="120" y="99" text-anchor="middle" fill="'+stCol+'" font-family="Rajdhani,Inter" font-size="13" letter-spacing="3">'+esc(LANG==='en'?(STN[st]||st):st)+'</text><text x="120" y="131" text-anchor="middle" fill="'+(tot<0?'#F09595':'#97C459')+'" font-family="Rajdhani,Inter" font-size="34">'+fmt(tot,1)+'</text><text x="120" y="152" text-anchor="middle" fill="#B8AD95" font-family="Rajdhani,Inter" font-size="14">'+L('Vandaag','Today')+'</text></svg>';
+  h+='<div><p class="lb" style="margin-bottom:4px">'+L('Vandaag','Today')+'</p>';
   ['sc','ed','mi'].concat(t.my?['my']:[]).forEach(function(k){h+='<div class="rw"><span><span class="dot" style="background:'+C[k]+'"></span>'+CATN[k]+'</span><span class="nm '+cls(t[k])+'">'+fmt(t[k],1)+'</span></div>'});
-  h+='<div class="rw" style="border-top:.5px solid var(--bd2);margin-top:6px;padding-top:8px"><span class="mt">Balans</span><span class="nm">'+fmt(bal)+'</span></div><div class="rw"><span class="mt">Zwevend</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div></div></div>';
+  h+='<div class="rw" style="border-top:.5px solid var(--bd2);margin-top:6px;padding-top:8px"><span class="mt">'+L('Balans','Balance')+'</span><span class="nm">'+fmt(bal)+'</span></div><div class="rw"><span class="mt">'+L('Zwevend','Floating')+'</span><span class="nm '+cls(fl)+'">'+fmt(fl,1)+'</span></div></div></div>';
   var g=t.goal||1,gp=Math.max(0,Math.min(100,tot/g*100));
-  h+='<div style="margin-top:8px"><div class="rw"><span class="mt">Doel per dag'+(ck.stateWhy?' · <span class="dn">'+esc(ck.stateWhy)+'</span>':'')+'</span><span class="nm">'+fmt(tot)+' <span class="mt">/ '+fmt(g)+'</span></span></div><div class="bar"><div style="width:'+gp+'%"></div></div></div></div>';
+  h+='<div style="margin-top:8px"><div class="rw"><span class="mt">'+L('Doel per dag','Daily goal')+(ck.stateWhy?' · <span class="dn">'+esc(tr(ck.stateWhy))+'</span>':'')+'</span><span class="nm">'+fmt(tot)+' <span class="mt">/ '+fmt(g)+'</span></span></div><div class="bar"><div style="width:'+gp+'%"></div></div></div></div>';
   var w=ck.waits||[];
-  h+='<div class="pn waits a-wait" style="'+(w.length?'border-color:#8A6E30':'')+'"><div class="rw"><p class="lb" style="margin:0">Wacht op jou</p><span class="nm '+(w.length?'wn':'mt')+'">'+w.length+'</span></div>';
-  if(!w.length)h+='<div class="empty">Niets, alles is bij.</div>';
-  w.forEach(function(it,i){h+='<div class="it"'+(i>=3?' data-more="1" style="display:none"':'')+'><div class="t">'+esc(it.title)+'</div><div class="s">'+esc(it.sub)+(it.impact?' · '+esc(it.impact):'')+'</div>';
-    if(it.kind==='P')h+='<div style="display:flex;gap:6px"><a class="bt ok" href="'+tg(bot,'approve_'+it.id)+'">Approve</a><a class="bt" href="'+tg(bot,'reject_'+it.id)+'">Reject</a><a class="bt" href="'+tg(bot,'info_'+it.id)+'" aria-label="Uitleg">i</a></div>';
-    else h+='<a class="bt" href="'+tg(bot,'audit_'+it.id)+'">Bekijk</a>';
+  h+='<div class="pn waits a-wait" style="'+(w.length?'border-color:#8A6E30':'')+'"><div class="rw"><p class="lb" style="margin:0">'+L('Wacht op jou','Waiting for you')+'</p><span class="nm '+(w.length?'wn':'mt')+'">'+w.length+'</span></div>';
+  if(!w.length)h+='<div class="empty">'+L('Niets, alles is bij.','Nothing, all caught up.')+'</div>';
+  w.forEach(function(it,i){h+='<div class="it"'+(i>=3?' data-more="1" style="display:none"':'')+'><div class="t">'+esc(it.title)+'</div><div class="s">'+esc(tr(it.sub))+(it.impact?' · '+esc(it.impact):'')+'</div>';
+    if(it.kind==='P')h+='<div style="display:flex;gap:6px"><a class="bt ok" href="'+tg(bot,'approve_'+it.id)+'">Approve</a><a class="bt" href="'+tg(bot,'reject_'+it.id)+'">Reject</a><a class="bt" href="'+tg(bot,'info_'+it.id)+'" aria-label="'+L('Uitleg','Info')+'">i</a></div>';
+    else h+='<a class="bt" href="'+tg(bot,'audit_'+it.id)+'">'+L('Bekijk','View')+'</a>';
     h+='</div>'});
-  if(w.length>3)h+='<button class="bt" id="more" style="margin-top:8px">Toon alle ('+w.length+')</button>';
+  if(w.length>3)h+='<button class="bt" id="more" style="margin-top:8px">'+L('Toon alle','Show all')+' ('+w.length+')</button>';
   h+='</div>';
   var au=ck.audit;
-  h+='<div class="pn a-audit"><p class="lb">Audit</p>'+(au?'<div class="rw"><span>Open punten</span><span>'+(au.crit?'<span class="dn">'+au.crit+' kritiek</span> · ':'')+'<span class="wn">'+au.high+' hoog</span> · '+au.other+' overig</span></div><div class="rw"><span>Laatste run</span><span>'+esc(au.lastRun)+'</span></div>':'<div class="empty">Geen data</div>')+'</div>';
-  h+='<div class="pn a-res"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">Resultaat</p><div class="seg" data-g="nu"><button class="bt sel" data-r="all">Sinds 19-08</button><button class="bt" data-r="filt">Sinds 06-11</button><button class="bt" data-r="30">30D</button></div></div><div id="nuChart" style="margin-top:8px"></div></div>';
+  h+='<div class="pn a-audit"><p class="lb">Audit</p>'+(au?'<div class="rw"><span>'+L('Open punten','Open items')+'</span><span>'+(au.crit?'<span class="dn">'+au.crit+L(' kritiek',' critical')+'</span> · ':'')+'<span class="wn">'+au.high+L(' hoog',' high')+'</span> · '+au.other+L(' overig',' other')+'</span></div><div class="rw"><span>'+L('Laatste run','Last run')+'</span><span>'+esc(au.lastRun)+'</span></div>':'<div class="empty">'+L('Geen data','No data')+'</div>')+'</div>';
+  var since=L('Sinds ','Since ');
+  function segBtns(r,list){return list.map(function(q){return'<button class="bt'+(r===q[0]?' sel':'')+'" data-r="'+q[0]+'">'+q[1]+'</button>'}).join('')}
+  h+='<div class="pn a-res"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">'+L('Resultaat','Result')+'</p><div class="seg" data-g="nu">'+segBtns(RNU,[['all',since+'19-08'],['filt',since+'06-11'],['30','30D']])+'</div></div><div id="nuChart" style="margin-top:8px"></div></div>';
   var ps=ck.positions||[];
-  h+='<div class="pn a-pos"><div class="rw"><p class="lb" style="margin:0">Open posities</p><span class="mt">'+ps.length+'</span></div>';
-  if(!ps.length)h+='<div class="empty">Geen open posities</div>';
-  ps.forEach(function(p){h+='<div class="rw"><span><span class="dot" style="background:'+(C[p.cat]||C.sc)+'"></span>'+esc(p.label)+'</span><span class="'+cls(p.pl)+'">'+fmt(p.pl,1)+'</span></div>'});
+  h+='<div class="pn a-pos"><div class="rw"><p class="lb" style="margin:0">'+L('Open posities','Open positions')+'</p><span class="mt">'+ps.length+'</span></div>';
+  if(!ps.length)h+='<div class="empty">'+L('Geen open posities','No open positions')+'</div>';
+  ps.forEach(function(p){h+='<div class="rw"><span><span class="dot" style="background:'+(C[p.cat]||C.sc)+'"></span>'+esc(tr(p.label))+'</span><span class="'+cls(p.pl)+'">'+fmt(p.pl,1)+'</span></div>'});
   h+='</div>';
-  var ag=ck.agent;
-  h+='<div class="pn a-agent" style="display:flex;gap:10px;align-items:flex-start"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="9" cy="9" r="7" fill="none" stroke="#EFB94A" stroke-width="1.3"/><circle cx="9" cy="9" r="2.5" fill="#EFB94A"/></svg><div style="min-width:0">'+(ag?'<span class="mt">Agent · '+esc(ag.time)+' —</span> '+esc(ag.text):'<span class="mt">Nog geen bericht van de agent.</span>')+'</div></div>';
-  h+='<div class="pn ask a-ask"><a class="in" href="'+tg(bot,'')+'">Vraag de agent iets</a><a class="bt" href="'+tg(bot,'')+'">Open chat</a><a class="bt no pz" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'">'+(ck.state==='PAUZE'?'&#9654; Hervat':'&#10074;&#10074; Pauze')+'</a></div>';
+  var ag=ck.agent,agWhen='',agOld=false;
+  if(ag&&ag.text){var agD=ag.at?new Date(ag.at):null;if(agD&&!isNaN(agD)){var agH=(Date.now()-agD.getTime())/36e5;agOld=agH>24;var dn=L(['zo','ma','di','wo','do','vr','za'],['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[agD.getDay()];agWhen=(agD.toDateString()===new Date().toDateString()?L('vandaag','today'):dn+' '+('0'+agD.getDate()).slice(-2)+'-'+('0'+(agD.getMonth()+1)).slice(-2))+' '+ag.time}else{agWhen=ag.time;agOld=true}}else{ag=null}
+  if(ag){var agT=String(ag.title||'').replace(/^Aurum Agent\s*-\s*/i,'');ag={time:agWhen+(agT?' · '+agT:''),text:ag.text+(agOld?L(' (oud bericht)',' (old message)'):'')}}
+  h+='<div class="pn a-agent" style="display:flex;gap:10px;align-items:flex-start"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="9" cy="9" r="7" fill="none" stroke="#EFB94A" stroke-width="1.3"/><circle cx="9" cy="9" r="2.5" fill="#EFB94A"/></svg><div style="min-width:0">'+(ag?'<span class="mt">Agent · '+esc(ag.time)+' —</span> '+esc(ag.text):'<span class="mt">'+L('Nog geen bericht van de agent.','No message from the agent yet.')+'</span>')+'</div></div>';
+  h+='<div class="pn ask a-ask"><a class="in" href="'+tg(bot,'')+'">'+L('Vraag de agent iets','Ask the agent something')+'</a><a class="bt" href="'+tg(bot,'')+'">'+L('Open chat','Open chat')+'</a><a class="bt no pz" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'">'+(ck.state==='PAUZE'?'&#9654; '+L('Hervat','Resume'):'&#10074;&#10074; '+L('Pauze','Pause'))+'</a></div>';
   h+='</div></section>';
   // ---- ANALYSE ----
   var cv=(d.curve||[]).map(function(x){return{d:x.d,tot:x.tot}});
   var last=cv.length?cv[cv.length-1].tot:null,pk=-1e9,mdd=0;cv.forEach(function(x){pk=Math.max(pk,x.tot);mdd=Math.min(mdd,x.tot-pk)});
   var k=d.kpis||{};
-  h+='<section class="view" id="v-an"><div class="kpi">';
-  [['Netto all-time','<span class="'+cls(last)+'">'+fmt(last,1)+'</span>','Handel sinds 19-08'],['Account nu',fmt(bal),'Zwevend '+fmt(fl,1)],['Winkans',(k.winRate!=null?String(k.winRate).replace('.',',')+'%':'—'),(k.wins||0)+' W / '+(k.losses||0)+' V'],['Profit factor',(k.profitFactor!=null?String(k.profitFactor).replace('.',','):'—'),'Gem. winst '+fmt(k.avgWin)+' / verlies '+fmt(k.avgLoss)],['Max drawdown','<span class="dn">'+fmt(mdd)+'</span>','Op de curve sinds 19-08']].forEach(function(q){h+='<div class="pn"><p class="lb">'+q[0]+'</p><div class="nm big">'+q[1]+'</div><div class="cap">'+q[2]+'</div></div>'});
-  h+='</div><div class="pn" style="margin-top:10px"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">Equity-curve</p><div class="seg" data-g="an"><button class="bt sel" data-r="all">Sinds 19-08</button><button class="bt" data-r="filt">Sinds 06-11</button><button class="bt" data-r="30">30D</button><button class="bt" data-r="7">7D</button></div></div><div id="anChart" style="margin-top:8px"></div><div class="legend" id="legend"></div><div class="cap" style="margin-top:8px">Totaal per dag uit de balans in de MT4-logs (stortingen, opnames en credit eruit). Lijnen per onderdeel vanaf 02-11 (accounthistorie).</div></div>';
-  h+='<div class="an2"><div class="pn"><p class="lb">Per symbool (laatste 14 dagen actief)</p><table><thead><tr><th>Symbool</th><th>Trades</th><th>Winkans</th><th>P/L</th><th>Live DD</th><th>Ergste DD</th></tr></thead><tbody>';
-  (d.symbolBreakdown||[]).slice().sort(function(a,b){return b.pnl-a.pnl}).forEach(function(s){h+='<tr><td>'+esc(s.symbol)+'</td><td>'+s.count+'</td><td>'+String(s.winRate).replace('.',',')+'%</td><td class="'+cls(s.pnl)+'">'+fmt(s.pnl,1)+'</td><td class="'+(s.liveDDPercent>2?'dn':'')+'">'+(s.hasOpenPosition?String(s.liveDDPercent).replace('.',',')+'%':'—')+'</td><td class="dn">'+fmt(s.worstDD)+'</td></tr>'});
-  h+='</tbody></table></div><div class="pn"><p class="lb">P/L per symbool</p><div id="symBars"></div></div><div class="pn"><p class="lb">Dag-P/L · laatste 5 dagen</p><div id="dayBars"></div></div><div class="pn"><p class="lb">Per sessie</p><div id="sesBars"></div></div><div class="pn"><p class="lb">Hoe gesloten</p><div id="reaBars"></div></div><div class="pn"><p class="lb">Recente sluitingen</p><div id="recent"></div></div></div></section>';
+  h+='<section class="view'+(VIEW==='an'?' on':'')+'" id="v-an"><div class="kpi">';
+  [[L('Netto all-time','Net all-time'),'<span class="'+cls(last)+'">'+fmt(last,1)+'</span>',L('Handel sinds 19-08','Trading since 19-08')],[L('Account nu','Account now'),fmt(bal),L('Zwevend ','Floating ')+fmt(fl,1)],[L('Winkans','Win rate'),(k.winRate!=null?dec(k.winRate)+'%':'—'),(k.wins||0)+' W / '+(k.losses||0)+L(' V',' L')],['Profit factor',(k.profitFactor!=null?dec(k.profitFactor):'—'),L('Gem. winst ','Avg win ')+fmt(k.avgWin)+L(' / verlies ',' / loss ')+fmt(k.avgLoss)],['Max drawdown','<span class="dn">'+fmt(mdd)+'</span>',L('Op de curve sinds 19-08','On the curve since 19-08')]].forEach(function(q){h+='<div class="pn"><p class="lb">'+q[0]+'</p><div class="nm big">'+q[1]+'</div><div class="cap">'+q[2]+'</div></div>'});
+  h+='</div><div class="pn" style="margin-top:10px"><div class="rw" style="flex-wrap:wrap"><p class="lb" style="margin:0">'+L('Equity-curve','Equity curve')+'</p><div class="seg" data-g="an">'+segBtns(RAN,[['all',since+'19-08'],['filt',since+'06-11'],['30','30D'],['7','7D']])+'</div></div><div id="anChart" style="margin-top:8px"></div><div class="legend" id="legend"></div><div class="cap" style="margin-top:8px">'+L('Totaal per dag uit de balans in de MT4-logs (stortingen, opnames en credit eruit). Lijnen per onderdeel vanaf 02-11 (accounthistorie).','Daily total from the balance in the MT4 logs (deposits, withdrawals and credit removed). Lines per component from 02-11 (account history).')+'</div></div>';
+  h+='<div class="an2"><div class="pn"><p class="lb">'+L('Per symbool (laatste 14 dagen actief)','Per symbol (active last 14 days)')+'</p><table><thead><tr><th>'+L('Symbool','Symbol')+'</th><th>Trades</th><th>'+L('Winkans','Win rate')+'</th><th>P/L</th><th>Live DD</th><th>'+L('Ergste DD','Worst DD')+'</th></tr></thead><tbody>';
+  (d.symbolBreakdown||[]).slice().sort(function(a,b){return b.pnl-a.pnl}).forEach(function(s){h+='<tr><td>'+esc(s.symbol)+'</td><td>'+s.count+'</td><td>'+dec(s.winRate)+'%</td><td class="'+cls(s.pnl)+'">'+fmt(s.pnl,1)+'</td><td class="'+(s.liveDDPercent>2?'dn':'')+'">'+(s.hasOpenPosition?dec(s.liveDDPercent)+'%':'—')+'</td><td class="dn">'+fmt(s.worstDD)+'</td></tr>'});
+  h+='</tbody></table></div><div class="pn"><p class="lb">'+L('P/L per symbool','P/L per symbol')+'</p><div id="symBars"></div></div><div class="pn"><p class="lb">'+L('Dag-P/L · laatste 5 dagen','Daily P/L · last 5 days')+'</p><div id="dayBars"></div></div><div class="pn"><p class="lb">'+L('Per sessie','Per session')+'</p><div id="sesBars"></div></div><div class="pn"><p class="lb">'+L('Hoe gesloten','How closed')+'</p><div id="reaBars"></div></div><div class="pn"><p class="lb">'+L('Recente sluitingen','Recent closes')+'</p><div id="recent"></div></div></div></section>';
   document.getElementById('app').innerHTML=h;
-  document.body.insertAdjacentHTML('beforeend','<div class="tabsBot"><button class="bt sel" data-v="nu">Nu</button><button class="bt" data-v="an">Analyse</button></div>');
+  document.querySelectorAll('body>.tabsBot').forEach(function(x){x.remove()});
+  document.body.insertAdjacentHTML('beforeend','<div class="tabsBot"><button class="bt'+(VIEW==='nu'?' sel':'')+'" data-v="nu">'+L('Nu','Now')+'</button><button class="bt'+(VIEW==='an'?' sel':'')+'" data-v="an">'+L('Analyse','Analysis')+'</button></div>');
   // ---- grafieken + lijsten ----
   var parts=(d.curveParts||[]);
   var SER={tot:cv.map(function(x){return{d:x.d,v:x.tot}}),au:parts.map(function(x){return{d:x.d,v:x.sc+x.ed}}),mi:parts.map(function(x){return{d:x.d,v:x.mi}}),my:parts.map(function(x){return{d:x.d,v:x.my}})};
-  var LN={tot:'Totaal',au:'Aurum (scalper + edge)',mi:'Midas',my:'Mijn trades'},on={tot:1,au:0,mi:0,my:0},rNu='all',rAn='all';
-  function cut(arr,r){if(!arr.length||r==='all')return arr;var lim=r==='filt'?'2026-11-06':(function(){var e=new Date(cv.length?cv[cv.length-1].d:Date.now());e.setDate(e.getDate()-(+r));return e.toISOString().slice(0,10)})();var a=arr.filter(function(x){return x.d>=lim});if(!a.length)return a;var b=a[0].v;var prev=arr.filter(function(x){return x.d<lim});var base=prev.length?prev[prev.length-1].v:0;return a.map(function(x){return{d:x.d,v:x.v-base}})}
-  function chart(el,keys,r){var W=600,H=170,ser={},all=[];keys.forEach(function(k){ser[k]=cut(SER[k],r);all=all.concat(ser[k])});if(!all.length){el.innerHTML='<div class="empty">Geen data</div>';return}
+  var LN={tot:L('Totaal','Total'),au:'Aurum (scalper + edge)',mi:'Midas',my:L('Mijn trades','My trades')};
+  function cut(arr,r){if(!arr.length||r==='all')return arr;var lim=r==='filt'?'2026-11-06':(function(){var e=new Date(cv.length?cv[cv.length-1].d:Date.now());e.setDate(e.getDate()-(+r));return e.toISOString().slice(0,10)})();var a=arr.filter(function(x){return x.d>=lim});if(!a.length)return a;var prev=arr.filter(function(x){return x.d<lim});var base=prev.length?prev[prev.length-1].v:0;return a.map(function(x){return{d:x.d,v:x.v-base}})}
+  function chart(el,keys,r){var W=600,H=170,ser={},all=[];keys.forEach(function(k){ser[k]=cut(SER[k],r);all=all.concat(ser[k])});if(!all.length){el.innerHTML='<div class="empty">'+L('Geen data','No data')+'</div>';return}
     var mn=0,mx=0;all.forEach(function(p){mn=Math.min(mn,p.v);mx=Math.max(mx,p.v)});var pad=(mx-mn)*.08||1;var lo=mn-pad,hi=mx+pad;
     var t0=Math.min.apply(null,all.map(function(p){return Date.parse(p.d)})),t1=Math.max.apply(null,all.map(function(p){return Date.parse(p.d)}));if(t1===t0)t1=t0+86400000;
     var X=function(p){return(Date.parse(p.d)-t0)/(t1-t0)*W},Y=function(v){return H*(1-(v-lo)/(hi-lo))};
     var s='<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="'+H+'" preserveAspectRatio="none" style="display:block"><line x1="0" x2="'+W+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#4A4030" vector-effect="non-scaling-stroke"/>';
     keys.forEach(function(k){if(!ser[k].length)return;s+='<polyline fill="none" stroke="'+C[k]+'" stroke-width="'+(k==='tot'?2:1.4)+'" '+(k==='my'?'stroke-dasharray="4 3"':'')+' vector-effect="non-scaling-stroke" points="'+ser[k].map(function(p){return X(p)+','+Y(p.v)}).join(' ')+'"/>'});
-    s+='</svg>';var L=[[mx,Y(mx)],[mn,Y(mn)]];if(Y(0)-Y(mx)>16&&Y(mn)-Y(0)>16)L.push([0,Y(0)]);
-    var ya=L.map(function(l){return'<span style="position:absolute;right:0;top:'+Math.max(0,Math.min(H-14,l[1]-7))+'px">'+(l[0]===0?'$0':fmt(l[0],1))+'</span>'}).join('');
+    s+='</svg>';var Lb=[[mx,Y(mx)],[mn,Y(mn)]];if(Y(0)-Y(mx)>16&&Y(mn)-Y(0)>16)Lb.push([0,Y(0)]);
+    var ya=Lb.map(function(l){return'<span style="position:absolute;right:0;top:'+Math.max(0,Math.min(H-14,l[1]-7))+'px">'+(l[0]===0?'$0':fmt(l[0],1))+'</span>'}).join('');
     var m=ser[keys[0]],lp=m[m.length-1];
     el.innerHTML='<div class="ch"><div class="ya" style="height:'+H+'px">'+ya+'</div><div>'+s+'</div><div class="xa"><span>'+fd(new Date(t0).toISOString().slice(0,10))+'</span><span>'+fd(lp.d)+' · <span class="'+cls(lp.v)+'">'+fmt(lp.v,1)+'</span></span></div></div>'}
-  function legend(){document.getElementById('legend').innerHTML=Object.keys(LN).map(function(k){var a=SER[k];var lv=a.length?a[a.length-1].v:null;return'<span class="lg '+(on[k]?'on':'')+'" data-k="'+k+'"><span class="dot" style="background:'+C[k]+';margin:0"></span>'+LN[k]+' '+fmt(lv,1)+'</span>'}).join('')}
-  function draw(){chart(document.getElementById('nuChart'),['tot'],rNu);chart(document.getElementById('anChart'),Object.keys(on).filter(function(k){return on[k]}),rAn);legend()}
+  function legend(){document.getElementById('legend').innerHTML=Object.keys(LN).map(function(k){var a=SER[k];var lv=a.length?a[a.length-1].v:null;return'<span class="lg '+(ON[k]?'on':'')+'" data-k="'+k+'"><span class="dot" style="background:'+C[k]+';margin:0"></span>'+LN[k]+' '+fmt(lv,1)+'</span>'}).join('')}
+  function draw(){chart(document.getElementById('nuChart'),['tot'],RNU);chart(document.getElementById('anChart'),Object.keys(ON).filter(function(k){return ON[k]}),RAN);legend()}
   draw();
-  function bars(id,rows,single){var el=document.getElementById(id);if(!rows.length){el.innerHTML='<div class="empty">Geen data</div>';return}var m=Math.max.apply(null,rows.map(function(r){return Math.abs(r[1])}))||1;el.innerHTML=rows.map(function(r){return'<div class="hbar"><span class="lab">'+esc(r[0])+'</span><span class="trk"><span style="position:absolute;left:0;top:0;height:8px;border-radius:4px;width:'+(Math.abs(r[1])/m*100)+'%;background:'+(single||(r[1]<0?C.dn:C.up))+'"></span></span><span class="val '+(single?'':cls(r[1]))+'">'+(r[2]||fmt(r[1],1))+'</span></div>'}).join('')}
+  function bars(id,rows,single){var el=document.getElementById(id);if(!rows.length){el.innerHTML='<div class="empty">'+L('Geen data','No data')+'</div>';return}var m=Math.max.apply(null,rows.map(function(r){return Math.abs(r[1])}))||1;el.innerHTML=rows.map(function(r){return'<div class="hbar"><span class="lab">'+esc(r[0])+'</span><span class="trk"><span style="position:absolute;left:0;top:0;height:8px;border-radius:4px;width:'+(Math.abs(r[1])/m*100)+'%;background:'+(single||(r[1]<0?C.dn:C.up))+'"></span></span><span class="val '+(single?'':cls(r[1]))+'">'+(r[2]||fmt(r[1],1))+'</span></div>'}).join('')}
   bars('symBars',(d.symbolBreakdown||[]).slice().sort(function(a,b){return b.pnl-a.pnl}).map(function(s){return[s.symbol,s.pnl]}));
-  var DN=['Zo','Ma','Di','Wo','Do','Vr','Za'];
+  var DN=L(['Zo','Ma','Di','Wo','Do','Vr','Za'],['Sun','Mon','Tue','Wed','Thu','Fri','Sat']);
   bars('dayBars',(d.dailyPnl||[]).slice(-5).map(function(x){var dt=new Date(x.date.replace(/\./g,'-'));return[DN[dt.getDay()]+' '+dt.getDate(),x.pnl]}));
   bars('sesBars',(d.sessionBreakdown||[]).map(function(s){return[s.session,s.count,s.count+' · '+fmt(s.pnl,1)]}),'#B88A2A');
-  var RL={'trailing-stop':'Trailing','hard-stop-loss':'Noodstop','cross-credit':'Afbouw','weekend-close':'Weekend','news-filter':'Nieuws','max-rescue-stop-loss':'Max rescue','manual':'Handmatig','unrecorded':'Onbekend'};
+  var RL=LANG==='en'?{'trailing-stop':'Trailing','hard-stop-loss':'Hard stop','cross-credit':'Unwind','weekend-close':'Weekend','news-filter':'News','max-rescue-stop-loss':'Max rescue','manual':'Manual','unrecorded':'Unknown'}:{'trailing-stop':'Trailing','hard-stop-loss':'Noodstop','cross-credit':'Afbouw','weekend-close':'Weekend','news-filter':'Nieuws','max-rescue-stop-loss':'Max rescue','manual':'Handmatig','unrecorded':'Onbekend'};
   bars('reaBars',(d.reasonBreakdown||[]).slice().sort(function(a,b){return b.count-a.count}).slice(0,6).map(function(r){return[RL[r.reason]||r.reason,r.count,String(r.count)]}),'#B88A2A');
-  document.getElementById('recent').innerHTML=(d.recentClosed||[]).slice(0,6).map(function(x){var rs=String(x.reason||'').toLowerCase(),cat=/fastpass|midas/.test(rs)?'mi':(/edge/.test(rs)?'ed':(/manual|handmatig/.test(rs)?'my':'sc'));return'<div class="rw"><span><span class="dot" style="background:'+C[cat]+'"></span>'+esc(String(x.time||'').slice(5,16))+' '+esc(String(x.symbol||'').replace(/(-ECNc|\.c)$/,''))+' · '+esc(RL[x.reason]||x.reason||'')+'</span><span class="'+cls(x.pnl)+'">'+fmt(x.pnl,1)+'</span></div>'}).join('')||'<div class="empty">Geen data</div>';
+  document.getElementById('recent').innerHTML=(d.recentClosed||[]).slice(0,6).map(function(x){var rs=String(x.reason||'').toLowerCase(),cat=/fastpass|midas/.test(rs)?'mi':(/edge/.test(rs)?'ed':(/manual|handmatig/.test(rs)?'my':'sc'));return'<div class="rw"><span><span class="dot" style="background:'+C[cat]+'"></span>'+esc(String(x.time||'').slice(5,16))+' '+esc(String(x.symbol||'').replace(/(-ECNc|\.c)$/,''))+' · '+esc(RL[x.reason]||x.reason||'')+'</span><span class="'+cls(x.pnl)+'">'+fmt(x.pnl,1)+'</span></div>'}).join('')||'<div class="empty">'+L('Geen data','No data')+'</div>';
   // ---- interactie ----
-  document.querySelectorAll('[data-v]').forEach(function(b){b.addEventListener('click',function(){var v=b.dataset.v;document.querySelectorAll('[data-v]').forEach(function(x){x.classList.toggle('sel',x.dataset.v===v)});document.getElementById('v-nu').classList.toggle('on',v==='nu');document.getElementById('v-an').classList.toggle('on',v==='an');window.scrollTo(0,0)})});
-  document.querySelectorAll('.seg').forEach(function(s){s.addEventListener('click',function(e){var b=e.target.closest('.bt');if(!b)return;s.querySelectorAll('.bt').forEach(function(x){x.classList.toggle('sel',x===b)});if(s.dataset.g==='nu')rNu=b.dataset.r;else rAn=b.dataset.r;draw()})});
-  document.getElementById('legend').addEventListener('click',function(e){var l=e.target.closest('.lg');if(!l)return;var q=l.dataset.k;on[q]=on[q]?0:1;if(!Object.keys(on).some(function(z){return on[z]}))on.tot=1;draw()});
+  document.querySelectorAll('[data-v]').forEach(function(b){b.addEventListener('click',function(){var v=b.dataset.v;VIEW=v;document.querySelectorAll('[data-v]').forEach(function(x){x.classList.toggle('sel',x.dataset.v===v)});document.getElementById('v-nu').classList.toggle('on',v==='nu');document.getElementById('v-an').classList.toggle('on',v==='an');window.scrollTo(0,0)})});
+  document.querySelectorAll('.seg').forEach(function(s){s.addEventListener('click',function(e){var b=e.target.closest('.bt');if(!b)return;s.querySelectorAll('.bt').forEach(function(x){x.classList.toggle('sel',x===b)});if(s.dataset.g==='nu')RNU=b.dataset.r;else RAN=b.dataset.r;draw()})});
+  document.getElementById('legend').addEventListener('click',function(e){var l=e.target.closest('.lg');if(!l)return;var q=l.dataset.k;ON[q]=ON[q]?0:1;if(!Object.keys(ON).some(function(z){return ON[z]}))ON.tot=1;draw()});
   var more=document.getElementById('more');if(more)more.addEventListener('click',function(){document.querySelectorAll('[data-more]').forEach(function(x){x.style.display=''});more.remove()});
-  function sysMode(){var b=document.getElementById('sysBox');if(!b)return;var m=window.matchMedia('(max-width:900px)').matches;if(!sysBad.length)b.open=!m}
-  sysMode();window.addEventListener('resize',sysMode);
+  bindLang(function(){go(D)});
+  function sysMode(){var b=document.getElementById('sysBox');if(!b)return;var m=window.matchMedia('(max-width:900px)').matches;if(!b.dataset.bad)b.open=!m}
+  if(sysBad.length)document.getElementById('sysBox').dataset.bad='1';
+  sysMode();if(!rsBound){rsBound=true;window.addEventListener('resize',sysMode)}
   function clock(){var e=document.getElementById('clk');if(e){var n=new Date();e.textContent=('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2)}}
-  clock();setInterval(clock,20000);
-  if(!bot)document.querySelectorAll('a[href="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();alert('Botnaam nog onbekend - wacht op de volgende update.')})});
+  clock();if(!clkTimer)clkTimer=setInterval(clock,20000);
+  if(!bot)document.querySelectorAll('a[href="#"]').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();alert(L('Botnaam nog onbekend - wacht op de volgende update.','Bot name not known yet - wait for the next update.'))})});
 }
 </script>
 </body>
