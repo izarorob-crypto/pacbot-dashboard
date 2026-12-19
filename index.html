@@ -161,7 +161,9 @@ function render(d){
   if(!ps.length)h+='<div class="empty">Geen open posities</div>';
   ps.forEach(function(p){h+='<div class="rw"><span><span class="dot" style="background:'+(C[p.cat]||C.sc)+'"></span>'+esc(p.label)+'</span><span class="'+cls(p.pl)+'">'+fmt(p.pl,1)+'</span></div>'});
   h+='</div>';
-  var ag=ck.agent;
+  var ag=ck.agent,agWhen='',agOld=false;
+  if(ag&&ag.text){var agD=ag.at?new Date(ag.at):null;if(agD&&!isNaN(agD)){var agH=(Date.now()-agD.getTime())/36e5;agOld=agH>24;var dn=['zo','ma','di','wo','do','vr','za'][agD.getDay()];agWhen=(agD.toDateString()===new Date().toDateString()?'vandaag':dn+' '+('0'+agD.getDate()).slice(-2)+'-'+('0'+(agD.getMonth()+1)).slice(-2))+' '+ag.time}else{agWhen=ag.time;agOld=true}}else{ag=null}
+  if(ag){ag={time:agWhen+(ag.title?' · '+ag.title:''),text:ag.text+(agOld?' (oud bericht)':'')}}
   h+='<div class="pn a-agent" style="display:flex;gap:10px;align-items:flex-start"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="9" cy="9" r="7" fill="none" stroke="#EFB94A" stroke-width="1.3"/><circle cx="9" cy="9" r="2.5" fill="#EFB94A"/></svg><div style="min-width:0">'+(ag?'<span class="mt">Agent · '+esc(ag.time)+' —</span> '+esc(ag.text):'<span class="mt">Nog geen bericht van de agent.</span>')+'</div></div>';
   h+='<div class="pn ask a-ask"><a class="in" href="'+tg(bot,'')+'">Vraag de agent iets</a><a class="bt" href="'+tg(bot,'')+'">Open chat</a><a class="bt no pz" href="'+tg(bot,ck.state==='PAUZE'?'resume':'pause')+'">'+(ck.state==='PAUZE'?'&#9654; Hervat':'&#10074;&#10074; Pauze')+'</a></div>';
   h+='</div></section>';
