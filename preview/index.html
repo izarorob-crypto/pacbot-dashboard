@@ -84,8 +84,12 @@ function b64ToBytes(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.
 function decryptDash(e,pass){var te=new TextEncoder();return crypto.subtle.importKey("raw",te.encode(pass),"PBKDF2",false,["deriveKey"]).then(function(km){return crypto.subtle.deriveKey({name:"PBKDF2",salt:b64ToBytes(e.salt),iterations:e.iter,hash:"SHA-256"},km,{name:"AES-CBC",length:256},false,["decrypt"])}).then(function(k){return crypto.subtle.decrypt({name:"AES-CBC",iv:b64ToBytes(e.iv)},k,b64ToBytes(e.ct))}).then(function(buf){return JSON.parse(new TextDecoder().decode(buf))})}
 function fail(t){document.getElementById('app').innerHTML='<div class="msg">'+esc(t)+'</div>'}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function askAndDecrypt(e,label){var p=window.prompt(label+" (hoofdlettergevoelig)");if(p)p=p.trim();if(!p){fail("Dashboard op slot. Herlaad de pagina om het wachtwoord in te vullen.");return}
-  decryptDash(e,p).then(function(d){try{localStorage.setItem(DASH_KEY,p)}catch(x){}go(d)},function(){askAndDecrypt(e,"Verkeerd wachtwoord, probeer opnieuw:")})}
+function askAndDecrypt(e,label){
+  // eigen invulveld i.p.v. window.prompt (werkt ook waar pop-ups geblokkeerd zijn)
+  document.getElementById('app').innerHTML='<div class="msg"><div class="brand" style="color:#EFB94A;margin-bottom:14px">AURUM</div><form id="pw"><div style="margin-bottom:10px">'+esc(label)+'</div><input id="pwi" type="password" autocomplete="current-password" style="width:100%;height:40px;border-radius:8px;border:.5px solid #6A5830;background:#181818;color:#ECE7DC;padding:0 12px;font-size:15px"><button class="bt" style="margin-top:10px;width:100%;height:40px" type="submit">Openen</button></form></div>';
+  document.getElementById('pw').addEventListener('submit',function(ev){ev.preventDefault();var p=(document.getElementById('pwi').value||'').trim();if(!p)return;
+    decryptDash(e,p).then(function(d){try{localStorage.setItem(DASH_KEY,p)}catch(x){}go(d)},function(){askAndDecrypt(e,"Verkeerd wachtwoord, probeer opnieuw (hoofdlettergevoelig):")})});
+}
 var DATA_URL=(location.pathname.indexOf('/preview/')>=0?'../':'')+'data.json?t='+Date.now();
 fetch(DATA_URL).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(d){
   if(d&&d.nokey){fail("Dashboard op slot: nog geen wachtwoord op de VPS.");return}
